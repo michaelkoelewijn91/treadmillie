@@ -41,8 +41,9 @@ const SMOOTH = 3; // ±3 samples = ±30 m – GPS elevation is noisy
 const GRADE_WINDOW = 2; // grade over a 40 m window
 const WAYPOINT_MAX_OFFSET = 300; // ignore waypoints further than this from the track
 const JUMP_MIN = 2; // m – a rise or drop at least this big…
-const JUMP_GRADE = 1; // …that is steeper than 100% between two points is a data glitch
-const JUMP_SPREAD = 200; // m – spread such a jump over this much of the route
+const JUMP_GRADE = 0.5; // …that is steeper than 50% between two points is a data glitch
+const JUMP_SPREAD = 200; // m – spread such a jump over at least this much of the route…
+const JUMP_RAMP = 0.25; // …and so that it is never steeper than 25% on its own
 
 export function parseGpx(text: string, fileName: string): GpxRoute {
   const xml = new DOMParser().parseFromString(text, "application/xml");
@@ -142,17 +143,24 @@ export function parseGpx(text: string, fileName: string): GpxRoute {
  * Course files (Garmin Connect ones in particular) often have elevation
  * steps: two points less than a metre apart that differ by 10–20 m, where
  * map segments were joined. Kept as they are, each one turns into a 50%+
- * spike after smoothing. The height is usually real, it's just bunched up in
- * one spot, so take each step out and add it back as an even ramp over
- * `JUMP_SPREAD` metres around it. Changes `raw[].ele` in place.
+ * spike after smoothing. Elevation looked up from a terrain model (the route
+ * builder's, Komoot's and so on) has the same kind of steps, a bit less sharp:
+ * 15–60 m over 20–70 m where a road crosses a bridge, a gorge or a steep
+ * slope that the model only knows in 30–90 m squares. The height is usually
+ * real, it's just bunched up in one spot: take each step steeper than
+ * `JUMP_GRADE` out and add it back as an even ramp around it, at least
+ * `JUMP_SPREAD` metres long and no steeper than `JUMP_RAMP`. A climb that
+ * really is that steep for a while (a vertical kilometre) keeps its grade,
+ * because its many small steps are spread back over the same stretch; only
+ * pitches shorter than about 100 m get flattened. Changes `raw[].ele` in place.
  */
 function spreadJumps(raw: Point[], dist: number[]): void {
-  const jumps: { at: number; dz: number }[] = [];
+  const jumps: { at: number; dz: number; over: number }[] = [];
   const base = [raw[0].ele];
   for (let i = 1; i < raw.length; i++) {
     let dz = raw[i].ele - raw[i - 1].ele;
     if (Math.abs(dz) >= JUMP_MIN && Math.abs(dz) > (dist[i] - dist[i - 1]) * JUMP_GRADE) {
-      jumps.push({ at: (dist[i] + dist[i - 1]) / 2, dz });
+      jumps.push({ at: (dist[i] + dist[i - 1]) / 2, dz, over: Math.max(JUMP_SPREAD, Math.abs(dz) / JUMP_RAMP) });
       dz = 0;
     }
     base.push(base[i - 1] + dz);
@@ -160,7 +168,7 @@ function spreadJumps(raw: Point[], dist: number[]): void {
   if (!jumps.length) return;
   raw.forEach((p, i) => {
     let e = base[i];
-    for (const j of jumps) e += j.dz * Math.min(Math.max((dist[i] - j.at) / JUMP_SPREAD + 0.5, 0), 1);
+    for (const j of jumps) e += j.dz * Math.min(Math.max((dist[i] - j.at) / j.over + 0.5, 0), 1);
     p.ele = e;
   });
 }
