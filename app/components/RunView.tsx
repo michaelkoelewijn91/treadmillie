@@ -1,5 +1,5 @@
 import { hms, km, num, pace, shortDist, signed } from "~/lib/format";
-import { eleAt, gradeBars, nextWaypoint, STEEP_GRADE, steepAhead, summit } from "~/lib/route-analysis";
+import { eleAt, nextWaypoint, steepAhead, summit } from "~/lib/route-analysis";
 import type { Snapshot, TrailRunner } from "~/lib/trail-runner";
 import {
   DistanceIcon,
@@ -12,6 +12,7 @@ import {
   TreadmillIcon,
   WatchIcon,
 } from "./icons";
+import { InclinePanel } from "./InclinePanel";
 import { gridSteps, ProfileChart } from "./ProfileChart";
 import { RunSky } from "./scenes";
 import { clampPct } from "./SetupView";
@@ -274,175 +275,5 @@ function HeartStat({ hr, maxHr }: { hr: number | undefined; maxHr: number }) {
         <p>{zone ? `Zone ${zone} of 5 · ${ZONE_NAMES[zone - 1]}` : "No heart rate yet"}</p>
       </div>
     </Stat>
-  );
-}
-
-function InclinePanel({
-  s,
-  runner,
-  steep,
-}: {
-  s: Snapshot;
-  runner: TrailRunner;
-  steep: ReturnType<typeof steepAhead>;
-}) {
-  const route = s.route!;
-  const now = s.treadmill.inclinePct ?? s.targetIncline ?? 0;
-  const grade = s.currentGrade ?? route.grade[0];
-  const step = Math.max(s.incRange.step, 0.5);
-  const bars = gradeBars(route, s.routeDist);
-  const barMax = Math.max(STEEP_GRADE, ...bars.map(Math.abs));
-  const ahead = num(s.settings.ahead, 0);
-  const canControl = s.treadmillCanControl;
-  // triangle heights: 20 % fills the 44 px box
-  const tri = (g: number) => 54 - Math.min(Math.max(g, 0) / 20, 1) * 44;
-
-  return (
-    <section
-      aria-label="Incline"
-      className="flex min-w-0 flex-[1.1_1_560px] flex-col gap-4.5 rounded-[30px] bg-panel px-6.5 py-6"
-    >
-      <div className="flex flex-wrap items-stretch gap-6">
-        <div className="flex flex-[1_1_230px] flex-col gap-1.5">
-          <p className="text-[15px] font-medium text-mist">
-            Incline now <span className="text-peri">· route {grade.toFixed(1)}%</span>
-          </p>
-          <div className="flex items-end gap-4">
-            <p className="text-[clamp(64px,7vw,92px)] leading-[0.92] font-extrabold tracking-[-0.04em] text-lime">
-              {signed(now, 1)}
-              <span className="text-[38px]">%</span>
-            </p>
-            <svg width="96" height="56" viewBox="0 0 96 56" aria-hidden="true" className="mb-2">
-              <path d={`M2 54 L94 54 L94 ${tri(now)} Z`} fill="var(--color-lime)" />
-              <path
-                d={`M2 54 L94 54 L94 ${tri(grade)} Z`}
-                fill="none"
-                stroke="var(--color-flame)"
-                strokeWidth="2.5"
-                strokeDasharray="4 4"
-              />
-            </svg>
-          </div>
-          <div className="mt-auto flex items-center gap-2.5 pt-2.5">
-            <button
-              type="button"
-              aria-label={`Lower incline by ${step}%`}
-              disabled={!canControl}
-              onClick={() => runner.nudgeIncline(-step)}
-              className="size-11.5 flex-none cursor-pointer rounded-full bg-raised text-[22px] font-bold enabled:hover:bg-track disabled:cursor-not-allowed disabled:opacity-45"
-            >
-              −
-            </button>
-            <button
-              type="button"
-              aria-pressed={s.inclineAuto}
-              disabled={!canControl || s.inclineAuto}
-              onClick={runner.setInclineAuto}
-              className={`inline-flex h-11.5 flex-1 items-center justify-center gap-2 rounded-full border-2 text-sm font-bold ${
-                s.inclineAuto ? "border-lime text-lime" : "cursor-pointer border-track text-white hover:border-peri"
-              } disabled:cursor-default`}
-            >
-              <span className={`size-2 rounded-full ${s.inclineAuto ? "bg-lime" : "bg-flame"}`} />
-              {!canControl
-                ? "Read-only treadmill"
-                : s.inclineAuto
-                  ? "Auto · following route"
-                  : `Manual ${signed(s.targetIncline ?? now, 1)}% · back to auto`}
-            </button>
-            <button
-              type="button"
-              aria-label={`Raise incline by ${step}%`}
-              disabled={!canControl}
-              onClick={() => runner.nudgeIncline(step)}
-              className="size-11.5 flex-none cursor-pointer rounded-full bg-raised text-[22px] font-bold enabled:hover:bg-track disabled:cursor-not-allowed disabled:opacity-45"
-            >
-              +
-            </button>
-          </div>
-        </div>
-        <SteepCard steep={steep} ahead={ahead} />
-      </div>
-      <div className="flex flex-col gap-2">
-        <div className="flex justify-between text-[13px] text-mist">
-          <span>Next 1 km</span>
-          <span>+500 m</span>
-          <span>+1 km</span>
-        </div>
-        <div
-          role="img"
-          aria-label={`Grade over the next kilometre, from ${bars[0].toFixed(0)}% to ${bars[bars.length - 1].toFixed(0)}%, steepest ${Math.max(...bars).toFixed(0)}%`}
-          className="flex h-11 items-end gap-1"
-        >
-          {bars.map((g, k) => (
-            <span
-              key={k}
-              className={`flex-1 rounded-[5px] ${g >= STEEP_GRADE ? "bg-flame" : k < 3 ? "bg-lime" : "bg-track"} ${g < 0 ? "opacity-60" : ""}`}
-              style={{ height: `${Math.max((Math.abs(g) / barMax) * 100, 8)}%` }}
-            />
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function SteepCard({ steep, ahead }: { steep: ReturnType<typeof steepAhead>; ahead: number }) {
-  const R = 46;
-  const C = 2 * Math.PI * R;
-  // the ring fills up as the climb gets closer (full at 0 m, empty at 500 m)
-  const fillFrac = steep ? 1 - Math.min(steep.inM / 500, 1) : 0;
-  return (
-    <div className="flex flex-[1_1_230px] items-center gap-4.5 rounded-3xl bg-raised p-4.5">
-      <div className="relative size-27 flex-none">
-        <svg width="108" height="108" viewBox="0 0 108 108" aria-hidden="true">
-          <circle cx="54" cy="54" r={R} fill="none" stroke="var(--color-track)" strokeWidth="10" />
-          {steep && (
-            <circle
-              cx="54"
-              cy="54"
-              r={R}
-              fill="none"
-              stroke="var(--color-flame)"
-              strokeWidth="10"
-              strokeLinecap="round"
-              strokeDasharray={`${Math.max(fillFrac * C, 1)} ${C}`}
-              transform="rotate(-90 54 54)"
-            />
-          )}
-        </svg>
-        <span className="absolute inset-0 flex flex-col items-center justify-center leading-none">
-          {steep && steep.inM < 10 ? (
-            <span className="text-lg font-extrabold text-flame">now</span>
-          ) : steep ? (
-            <>
-              <span className="text-[26px] font-extrabold">
-                {steep.inM < 1000 ? Math.round(steep.inM / 10) * 10 : (steep.inM / 1000).toFixed(1)}
-              </span>
-              <span className="mt-0.5 text-xs text-haze">{steep.inM < 1000 ? "metres" : "km"}</span>
-            </>
-          ) : (
-            <span className="text-xs text-haze">clear</span>
-          )}
-        </span>
-      </div>
-      {steep ? (
-        <div>
-          <p className="text-[15px] font-medium text-haze">{steep.inM < 10 ? "You're on" : "Then"}</p>
-          <p className="text-[58px] leading-none font-extrabold tracking-[-0.03em] text-flame">
-            {Math.round(steep.grade)}%
-          </p>
-          <p className="mt-1.5 text-sm text-haze">
-            {steep.inM < 10 ? `${shortDist(steep.lengthM)} to go` : `for ${shortDist(steep.lengthM)}`}
-            {ahead > 0 && steep.inM >= 10 && ` · ramps ${ahead} m early`}
-          </p>
-        </div>
-      ) : (
-        <div>
-          <p className="text-[15px] font-medium text-haze">Next 1 km</p>
-          <p className="text-[28px] leading-tight font-extrabold">No steep climbs</p>
-          <p className="mt-1.5 text-sm text-haze">Nothing over {STEEP_GRADE}% coming up</p>
-        </div>
-      )}
-    </div>
   );
 }

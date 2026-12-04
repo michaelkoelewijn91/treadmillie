@@ -40,39 +40,47 @@ export function nextWaypoint(route: GpxRoute, d: number): Waypoint | null {
 export const STEEP_GRADE = 10;
 
 export interface SteepSection {
-  /** metres from `d` to the start of the section */
+  /** metres from `d` to the start of the section (0 when you're on it) */
   inM: number;
+  /** metres from where it starts (or from `d`, when you're on it) to its end */
   lengthM: number;
-  /** average grade over `lengthM` (what's left of the section), % */
+  /** average grade over the section, % */
   grade: number;
-  /** steepest short stretch in the section, % */
+  /** steepest point in the section, % */
   peak: number;
 }
 
+/** Shorter steep bits than this are bumps, not sections worth a callout. */
+const MIN_STEEP_M = 50;
+
 /**
  * The steep section you're on (`inM` 0, length = what's left of it), or the
- * next one that starts within `windowM` metres.
+ * next one that starts within `windowM` metres. A section is a stretch of at
+ * least 50 m that averages `threshold` % or more.
  */
 export function steepAhead(route: GpxRoute, d: number, windowM = 1000, threshold = STEEP_GRADE): SteepSection | null {
   const g = route.grade;
   let i = idx(route, d);
   const end = Math.min(idx(route, d + windowM), g.length - 1);
-  while (i <= end && g[i] < threshold) i++;
-  if (i > end) return null;
-  const start = i;
-  let peak = g[i];
-  // a section ends once the grade drops clearly below the threshold
-  while (i < g.length && g[i] >= threshold - 2) {
-    peak = Math.max(peak, g[i]);
-    i++;
+  while (i <= end) {
+    while (i <= end && g[i] < threshold) i++;
+    if (i > end) return null;
+    const start = i;
+    let peak = g[i];
+    let sum = 0;
+    // a section ends once the grade drops clearly below the threshold
+    while (i < g.length && g[i] >= threshold - 2) {
+      peak = Math.max(peak, g[i]);
+      sum += g[i];
+      i++;
+    }
+    const avg = sum / (i - start);
+    if ((i - start) * route.step >= MIN_STEEP_M && avg >= threshold) {
+      const from = Math.max(start * route.step, d);
+      return { inM: from - d, lengthM: i * route.step - from, grade: avg, peak };
+    }
   }
-  const from = Math.max(start * route.step, d);
-  const to = Math.min(i, g.length - 1) * route.step;
-  const lengthM = i * route.step - from;
-  // Report the average, not the peak: "52% for 5.5 km" reads as 5.5 km at
-  // 52%, when it was one 60 m spike in a climb that averages about 20%.
-  const grade = to > from ? ((eleAt(route, to) - eleAt(route, from)) / (to - from)) * 100 : peak;
-  return { inM: from - d, lengthM, grade, peak };
+  return null;
 }
 
 /** Average grade of `count` equal slices of the next `windowM` metres. */
