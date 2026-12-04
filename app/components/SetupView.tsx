@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router";
 import { km, num, signed } from "~/lib/format";
 import { capWarnings, estimateHours, summit } from "~/lib/route-analysis";
 import type { Settings, Snapshot, SourceSetting, TrailRunner } from "~/lib/trail-runner";
-import { ArrowRightIcon, CheckIcon, Logo, PlayIcon, TreadmillIcon, WarningIcon, WatchIcon } from "./icons";
+import { ArrowRightIcon, CheckIcon, Logo, PlayIcon, RouteIcon, TreadmillIcon, WarningIcon, WatchIcon } from "./icons";
 import { LogPanel } from "./LogPanel";
 import { KmAxis, ProfileChart } from "./ProfileChart";
 import { SetupScene } from "./scenes";
@@ -126,16 +127,22 @@ export function SetupView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
                       ]
                         .filter(Boolean)
                         .join(" · ")
-                    : "A GPX file with elevation. Waypoints on the track show up as aid stations."}
+                    : "A GPX file with elevation, or build a loop on the map. Waypoints on the track show up as aid stations."}
                 </p>
               </div>
-              <FileButton
-                accept={GPX_ACCEPT}
-                onFile={runner.loadGpx}
-                className={`${route ? btn.outline : btn.primary} h-11 px-4.5 text-sm`}
-              >
-                {route ? "Replace GPX" : "Load GPX"}
-              </FileButton>
+              <div className="flex flex-wrap gap-2">
+                <Link to="/builder" className={`${btn.outline} h-11 px-4.5 text-sm`}>
+                  <RouteIcon size={16} />
+                  Build a loop
+                </Link>
+                <FileButton
+                  accept={GPX_ACCEPT}
+                  onFile={runner.loadGpx}
+                  className={`${route ? btn.outline : btn.primary} h-11 px-4.5 text-sm`}
+                >
+                  {route ? "Replace GPX" : "Load GPX"}
+                </FileButton>
+              </div>
             </div>
             {s.routeError && <Warning>{s.routeError}</Warning>}
             {route && <MiniProfile s={s} />}
