@@ -316,7 +316,7 @@ const INCLINE_FIELDS: {
     max: 100,
     step: 5,
     help: () =>
-      "Sets the incline for the route this far ahead of you, so the slow incline motor is ready when the hill starts.",
+      "Sets the incline for the route this far ahead of you, so the slow incline motor is ready when the hill starts. The incline changes at most every 10 seconds to spare the motor.",
   },
   {
     key: "minInc",
