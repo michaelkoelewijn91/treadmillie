@@ -83,16 +83,20 @@ export function steepAhead(route: GpxRoute, d: number, windowM = 1000, threshold
   return null;
 }
 
-/** Average grade of `count` equal slices of the next `windowM` metres. */
-export function gradeBars(route: GpxRoute, d: number, windowM = 1000, count = 12): number[] {
-  const slice = windowM / count;
-  return Array.from({ length: count }, (_, k) => {
-    const a = idx(route, d + k * slice);
-    const b = Math.max(a, idx(route, d + (k + 1) * slice) - 1);
-    let s = 0;
-    for (let i = a; i <= b; i++) s += route.grade[i];
-    return s / (b - a + 1);
-  });
+/**
+ * The route's own grade (%) at every sample over the next `windowM` metres,
+ * one value per `route.step` metres. No averaging: these are the values the
+ * treadmill follows.
+ */
+export function gradeAhead(route: GpxRoute, d: number, windowM = 1000): number[] {
+  const n = Math.round(windowM / route.step);
+  const last = route.grade.length - 1;
+  return Array.from({ length: n }, (_, k) => route.grade[Math.min(idx(route, d + k * route.step), last)]);
+}
+
+/** The value furthest from zero: the steepest climb or descent in `gs`. */
+export function steepestOf(gs: number[]): number {
+  return gs.reduce((a, g) => (Math.abs(g) > Math.abs(a) ? g : a), 0);
 }
 
 export interface Climb {
