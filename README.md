@@ -23,7 +23,7 @@ pnpm run deploy # build, then deploy to Cloudflare Workers
 
 ## Deploying to Cloudflare Workers
 
-The app stays a client-only SPA. `react-router build` writes it to `build/client`, and [Workers static assets](https://developers.cloudflare.com/workers/static-assets/) serves those files, with `index.html` for unknown paths. A small Worker in `worker/index.ts` only runs for `/api/*`, so there is room for server endpoints later (a Strava upload, say) without touching the app. Config is in `wrangler.jsonc`.
+The app stays a client-only SPA. `react-router build` writes it to `build/client`, and [Workers static assets](https://developers.cloudflare.com/workers/static-assets/) serves those files, with `index.html` for unknown paths. A small Worker in `worker/index.ts` only runs for `/api/*`, so there is room for server endpoints later (like the Strava upload) without touching the app. Config is in `wrangler.jsonc`.
 
 First time:
 
@@ -62,11 +62,31 @@ echo 'ORS_API_KEY=<your key>' >> .dev.vars        # for pnpm preview (git-ignore
 
 `pnpm dev` runs only the Vite app, without the Worker, so test the builder with `pnpm preview`.
 
+## Share to Strava
+
+The recap screen has **Share to Strava**. It uploads the run as a **Virtual Run** on the real route: every second of the run becomes a point on the GPX track at the distance you'd reached, with the route's elevation, your heart rate, speed and (from a watch) cadence. A run that stopped early, or was resumed part way, only covers the stretch you actually ran. Strava gets a TCX file (`app/lib/tcx.ts`), gzipped, through the Worker (`worker/strava.ts`).
+
+The first share opens a Strava sign-in popup. The Worker keeps the tokens in an encrypted, HttpOnly cookie (nothing in `localStorage`) and refreshes the 6-hour access token with the refresh token when it runs out. **Disconnect** under the button forgets them; revoke the app fully at [strava.com/settings/apps](https://www.strava.com/settings/apps).
+
+Setup, once:
+
+1. Go to [strava.com/settings/api](https://www.strava.com/settings/api) and create an app. Category: anything (say *Training*). Website: `https://trailrunner.michaelkoelewijn91.workers.dev`. **Authorization Callback Domain: `trailrunner.michaelkoelewijn91.workers.dev`** (domain only, no `https://` or path). Strava also always allows `localhost`, so `pnpm preview` works with the same app.
+2. Copy the **Client ID** and **Client Secret** from that page, then:
+
+```bash
+pnpm exec wrangler secret put STRAVA_CLIENT_ID       # paste the Client ID
+pnpm exec wrangler secret put STRAVA_CLIENT_SECRET   # paste the Client Secret
+printf 'STRAVA_CLIENT_ID=<id>\nSTRAVA_CLIENT_SECRET=<secret>\n' >> .dev.vars   # for pnpm preview
+pnpm run deploy
+```
+
+The button stays hidden until both secrets are set. Changing the client secret signs everyone out (the cookie key comes from it). Notes from Strava's current API rules: Standard-tier API apps need the developer to have a Strava subscription, and a new app is limited to one connected athlete (you), which is all this needs.
+
 ## What it does
 
 1. **Setup**: load a GPX file, link the treadmill and (optionally) a Garmin watch, and tune the incline settings. The route card shows the profile, aid stations (GPX waypoints on the track) and a warning when parts of the route will be capped at your min/max incline. The last route and your settings are remembered.
 2. **Run**: elapsed time and finish estimate, the route with your position, the next steep section and the next aid station, live incline (auto, changed at most every 10 s to spare the motor, or nudge it by hand with −/+, which applies immediately), speed and pace, heart rate (with your zone, if you entered zones), distance from both devices and what's left. Pause stops the belt and route progress; resume carries on.
-3. **Recap**: finished or stopped early. Elevation with your heart rate, time, distance, climbing, pace, heart rate, energy and the route's climbs. Stopping early saves your spot so you can resume from there later.
+3. **Recap**: finished or stopped early. Elevation with your heart rate, time, distance, climbing, pace, heart rate, energy and the route's climbs. Stopping early saves your spot so you can resume from there later. Share the run to Strava from here.
 
 ## Project layout
 
@@ -82,15 +102,18 @@ app/
     trail-runner.ts   The app's behaviour and run session as a framework-free store
     storage.ts        localStorage: last route, settings, saved spot
     gpx-write.ts      GPX text from [lat, lon, ele] points
+    tcx.ts            TCX activity file from a run's samples, on the route's real track
+    strava.ts         /api/strava client: connect popup, upload, status polling
     route-builder.ts  /api/route client, place search, GPX download
     format.ts, bluetooth.ts
   hooks/useTrailRunner.ts   useSyncExternalStore binding + 1 s loop
-  components/         SetupView, RunView, SummaryView, ProfileChart (SVG), scenes, ui, icons
+  components/         SetupView, RunView, SummaryView, ShareToStrava, ProfileChart (SVG), scenes, ui, icons
   routes/home.tsx     Picks the screen from the run session
   routes/builder.tsx  Route builder (BuilderView + RouteMap)
   app.css             Tailwind theme: the "night stage" palette
 worker/index.ts       Cloudflare Worker: handles /api/* only, the SPA is static assets
 worker/route.ts       /api/route: openrouteservice round trip with elevation
+worker/strava.ts      /api/strava/*: OAuth, encrypted token cookie with refresh, uploads
 wrangler.jsonc        Cloudflare Workers config
 ```
 

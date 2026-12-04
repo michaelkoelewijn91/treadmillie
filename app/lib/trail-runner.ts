@@ -41,13 +41,23 @@ export const DEFAULT_SETTINGS: Settings = {
   hrZones: null,
 };
 
-/** One point of the run, taken every second while running. */
+/**
+ * One point of the run, taken every second while running. The real-world
+ * position and elevation come from the route at `d` (see positionAt), so
+ * they aren't stored here.
+ */
 export interface Sample {
   /** metres along the route */
   d: number;
   /** active seconds since the start */
   t: number;
+  /** wall-clock time, ms since the epoch */
+  at: number;
   hr?: number;
+  /** km/h from the position source */
+  speed?: number;
+  /** steps per minute, if the watch sends cadence */
+  cad?: number;
 }
 
 export type SessionState = "running" | "paused" | "finished" | "stopped";
@@ -56,6 +66,8 @@ export interface Session {
   state: SessionState;
   /** where on the route this run started (above 0 when resuming) */
   startDist: number;
+  /** wall-clock start, ms since the epoch */
+  startedAt: number;
   /** active (not paused) seconds */
   elapsedS: number;
   samples: Sample[];
@@ -154,6 +166,7 @@ export class TrailRunner {
   private session: {
     state: SessionState;
     startDist: number;
+    startedAt: number;
     activeMs: number;
     resumedAt: number | null;
     samples: Sample[];
@@ -239,7 +252,7 @@ export class TrailRunner {
       targetIncline: this.targetIncline,
       currentGrade: this.currentGrade,
       inclineAuto: this.inclineAuto,
-      speedKmh: src === "watch" && watch.speedKmh !== undefined ? watch.speedKmh * this.watchCal() : tm.speedKmh,
+      speedKmh: this.liveSpeed(),
       heartRate: this.heartRate(),
       session: this.sessionView(),
       savedSpot: this.savedSpot,
@@ -253,6 +266,7 @@ export class TrailRunner {
     return {
       state: s.state,
       startDist: s.startDist,
+      startedAt: s.startedAt,
       elapsedS: Math.floor(this.activeMs() / 1000),
       samples: s.samples,
       climbedM: this.route ? ascentBetween(this.route, s.startDist, this.routeDist) : 0,
@@ -294,6 +308,14 @@ export class TrailRunner {
     this.emit();
   };
   private watchCal = () => num(this.settings.watchCal, 100) / 100;
+
+  /** live speed from the position source, km/h */
+  private liveSpeed(): number | undefined {
+    const watch = this.watchDev.data;
+    return this.activeSource() === "watch" && watch.speedKmh !== undefined
+      ? watch.speedKmh * this.watchCal()
+      : this.treadmill.data.speedKmh;
+  }
 
   private heartRate() {
     return this.treadmill.data.heartRate || this.watchDev.data.heartRate || undefined;
@@ -406,6 +428,7 @@ export class TrailRunner {
     this.session = {
       state: "running",
       startDist: this.routeDist,
+      startedAt: Date.now(),
       activeMs: 0,
       resumedAt: Date.now(),
       samples: [],
@@ -416,6 +439,7 @@ export class TrailRunner {
       hrN: 0,
       hrMax: 0,
     };
+    this.recordSample(); // the start point, so the activity's track begins where you did
     this.setStatus("Following route – start the belt and run!");
   };
 
@@ -461,6 +485,7 @@ export class TrailRunner {
   endRun = () => {
     const s = this.session;
     if (!s || !this.route || (s.state !== "running" && s.state !== "paused")) return;
+    if (s.state === "running") this.recordSample(); // the spot where you stopped
     s.activeMs = this.activeMs();
     s.resumedAt = null;
     s.state = "stopped";
@@ -549,7 +574,9 @@ export class TrailRunner {
     const s = this.session;
     if (!s) return;
     const hr = this.heartRate();
-    s.samples.push({ d: this.routeDist, t: Math.floor(this.activeMs() / 1000), hr });
+    const speed = this.liveSpeed();
+    const cad = this.watchDev.connected ? this.watchDev.data.cadence || undefined : undefined;
+    s.samples.push({ d: this.routeDist, t: Math.floor(this.activeMs() / 1000), at: Date.now(), hr, speed, cad });
     if (hr) {
       s.hrSum += hr;
       s.hrN++;

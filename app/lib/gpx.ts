@@ -19,6 +19,15 @@ export interface GpxRoute {
   ascent: number;
   descent: number;
   maxGrade: number;
+  /** the track itself, for maps and activity files: points with metres along the route */
+  track: TrackPoint[];
+}
+
+export interface TrackPoint {
+  lat: number;
+  lon: number;
+  /** metres along the route */
+  d: number;
 }
 
 interface Point {
@@ -125,6 +134,7 @@ export function parseGpx(text: string, fileName: string): GpxRoute {
     ascent,
     descent,
     maxGrade: Math.max(...grade),
+    track: raw.map((p, i) => ({ lat: p.lat, lon: p.lon, d: dist[i] })),
   };
 }
 
@@ -168,6 +178,25 @@ export function haversine(a: { lat: number; lon: number }, b: { lat: number; lon
   const dLon = (b.lon - a.lon) * r;
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+/** Real-world position `d` metres along the route, interpolated between track points. */
+export function positionAt(route: GpxRoute, d: number): { lat: number; lon: number } {
+  const tr = route.track;
+  if (d <= 0) return { lat: tr[0].lat, lon: tr[0].lon };
+  // binary search for the segment that holds d
+  let lo = 0;
+  let hi = tr.length - 1;
+  if (d >= tr[hi].d) return { lat: tr[hi].lat, lon: tr[hi].lon };
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (tr[mid].d <= d) lo = mid;
+    else hi = mid;
+  }
+  const a = tr[lo];
+  const b = tr[hi];
+  const t = b.d > a.d ? (d - a.d) / (b.d - a.d) : 0;
+  return { lat: a.lat + t * (b.lat - a.lat), lon: a.lon + t * (b.lon - a.lon) };
 }
 
 /** Route grade (%) at `d` metres along the route. */
