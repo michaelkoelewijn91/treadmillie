@@ -1,14 +1,29 @@
 // Small localStorage helpers. Every call is wrapped: storage can be full,
 // disabled, or (during pre-rendering) missing.
 
-// Keys keep the old "treadmillie" prefix so saved routes and settings survive the rename.
-const ROUTE_KEY = "treadmillie:route";
-const SPOT_KEY = "treadmillie:spot";
-const SETTINGS_KEY = "treadmillie:settings";
+const ROUTE_KEY = "trailrunner:route";
+const SPOT_KEY = "trailrunner:spot";
+const SETTINGS_KEY = "trailrunner:settings";
+
+// The app used to be called Treadmillie. Data saved under the old prefix is
+// moved to the new key the first time it is read, so nothing is lost.
+const LEGACY_PREFIX = "treadmillie:";
+
+function migrateLegacy(storage: Storage, key: string): string | null {
+  const legacyKey = LEGACY_PREFIX + key.slice(key.indexOf(":") + 1);
+  const v = storage.getItem(legacyKey);
+  if (v !== null) {
+    storage.setItem(key, v);
+    storage.removeItem(legacyKey);
+  }
+  return v;
+}
 
 function get<T>(key: string): T | null {
   try {
-    const v = globalThis.localStorage?.getItem(key);
+    const storage = globalThis.localStorage;
+    if (!storage) return null;
+    const v = storage.getItem(key) ?? migrateLegacy(storage, key);
     return v ? (JSON.parse(v) as T) : null;
   } catch {
     return null;
