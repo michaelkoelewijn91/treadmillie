@@ -7,11 +7,11 @@ Built with React Router 8 (SPA mode), React 19, Tailwind CSS 4 and TypeScript.
 ## Getting started
 
 ```bash
-npm install
-npm run dev        # http://localhost:5173
-npm run typecheck
-npm run build      # static site in build/client
-npm run preview    # serve the production build locally
+pnpm install
+pnpm dev        # http://localhost:5173
+pnpm typecheck
+pnpm build      # static site in build/client
+pnpm preview    # serve the production build locally
 ```
 
 ## Requirements
