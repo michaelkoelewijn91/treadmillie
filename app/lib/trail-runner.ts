@@ -37,7 +37,7 @@ export const DEFAULT_SETTINGS: Settings = {
   scale: "100",
   maxInc: "40",
   minInc: "-3",
-  ahead: "15",
+  ahead: "30", // ~10 s at 10 km/h, so changes held back by the 10 s gap still land on time
   hrZones: null,
 };
 
@@ -125,7 +125,9 @@ const freshTrackers = (): Record<Source, Tracker> => ({
   watch: { startDist: null, lastTick: null },
 });
 
-const MIN_SEND_INTERVAL_MS = 3000; // don't spam the incline motor
+/** Minimum gap between automatic incline changes, to spare the incline motor.
+ * Manual −/+ presses and switching back to auto skip it. */
+const MIN_SEND_INTERVAL_MS = 10_000;
 const MIN_INCLINE_CHANGE = 0.5;
 
 const delta = (now: number | undefined, start: number | undefined) =>
