@@ -49,7 +49,7 @@ Keep browser-only code (Web Bluetooth, `localStorage`, anything in `app/`) out o
 
 `/builder` makes a loop to run: click a start on the map (or search a place, or use your location), pick a distance and Trails or Roads, and it finds a round trip on real paths with elevation. Download it as GPX, or press **Run this route** to load it into the setup.
 
-- **Map:** [Leaflet](https://leafletjs.com) with CARTO's free Dark Matter tiles (OpenStreetMap data, no key).
+- **Map:** [Leaflet](https://leafletjs.com) with the free OpenStreetMap tiles (no key), darkened with a CSS filter in `app.css`.
 - **Place search:** OpenStreetMap's [Nominatim](https://nominatim.org) (no key, one request per search).
 - **Routing and elevation:** [openrouteservice](https://openrouteservice.org) round trips (`foot-hiking` for trails, `foot-walking` for roads) with `elevation: true`. The Worker calls it from `POST /api/route` (`worker/route.ts`), so the key never reaches the browser. Round trips are approximate, so the Worker asks up to three times, scaling the length each time, and keeps the closest.
 
