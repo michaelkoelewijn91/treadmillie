@@ -350,7 +350,7 @@ function InclineSettings({ s, onChange }: { s: Snapshot; onChange: (p: Partial<S
   return (
     <div className="flex flex-col gap-4 rounded-3xl bg-panel p-5.5">
       <p className="text-[17px] font-bold">Incline settings</p>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">
         {INCLINE_FIELDS.map(({ key, label, unit, help, ...range }) => (
           <label key={key} className="flex flex-col gap-1.5 text-[13px] font-medium text-mist">
             {label}
