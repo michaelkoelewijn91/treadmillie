@@ -1,6 +1,6 @@
 import { num, shortDist, signed } from "~/lib/format";
-import { gradeAt } from "~/lib/gpx";
-import { gradeBars, STEEP_GRADE, type SteepSection } from "~/lib/route-analysis";
+import { gradeAt, type GpxRoute } from "~/lib/gpx";
+import { gradeAhead, STEEP_GRADE, steepestOf, type SteepSection } from "~/lib/route-analysis";
 import type { Snapshot, TrailRunner } from "~/lib/trail-runner";
 
 // The run screen's incline panel: what the treadmill is doing and why,
@@ -83,7 +83,7 @@ export function InclinePanel({ s, runner, steep }: { s: Snapshot; runner: TrailR
         </div>
         <SteepCard steep={steep} ahead={canControl && s.inclineAuto ? ahead : 0} maxI={maxI} scale={scale} />
       </div>
-      <GradeAhead bars={gradeBars(route, s.routeDist, AHEAD_M, AHEAD_M / BAR_M)} />
+      <GradeAhead route={route} d={s.routeDist} />
     </section>
   );
 }
@@ -111,7 +111,7 @@ function SteepCard({
       <div className="flex flex-[1_1_240px] flex-col justify-center gap-1.5 rounded-3xl bg-raised p-5">
         <p className="text-[15px] font-medium text-haze">Next steep climb</p>
         <p className="text-[28px] leading-tight font-extrabold">None in the next km</p>
-        <p className="text-sm text-haze">Nothing averaging {STEEP_GRADE}% or more coming up.</p>
+        <p className="text-sm text-haze">No stretch of {STEEP_GRADE}% or steeper coming up.</p>
       </div>
     );
 
@@ -129,6 +129,7 @@ function SteepCard({
             strokeWidth="10"
             strokeLinecap="round"
             strokeDasharray={`${Math.max(fillFrac * C, 1)} ${C}`}
+            className="motion-safe:transition-[stroke-dasharray] motion-safe:duration-1000 motion-safe:ease-linear"
             transform="rotate(-90 54 54)"
           />
         </svg>
@@ -146,13 +147,13 @@ function SteepCard({
       <div className="min-w-0">
         <p className="text-[15px] font-medium text-haze">{onIt ? "You're on a steep climb" : "Next steep climb"}</p>
         <p className="text-[52px] leading-none font-extrabold tracking-[-0.03em] text-flame">
-          {Math.round(steep.grade)}%<span className="ml-2 text-sm font-medium tracking-normal text-haze">average</span>
+          {Math.round(steep.peak)}%
+          <span className="ml-2 text-sm font-medium tracking-normal whitespace-nowrap text-haze">steepest</span>
         </p>
         <p className="mt-1.5 text-sm text-white">
           {onIt
             ? `${shortDist(steep.lengthM)} left`
             : `Starts in ${shortDist(steep.inM)} · ${shortDist(steep.lengthM)} long`}
-          {steep.peak >= steep.grade + 2 && ` · up to ${Math.round(steep.peak)}%`}
         </p>
         {capped && <p className="text-sm text-haze">The treadmill tops out at {signed(maxI, 0)}%.</p>}
         {!onIt && ahead > 0 && <p className="text-sm text-haze">The incline starts rising {ahead} m before it.</p>}
@@ -171,21 +172,38 @@ const band = (g: number) => BANDS.find((b) => g >= b.min)!;
 
 const PLOT_H = 88; // px for the bars, split between up and down
 
-/** Bar per 100 m for the next kilometre, with its grade written on it. */
-function GradeAhead({ bars }: { bars: number[] }) {
-  const up = Math.max(STEEP_GRADE + 2, ...bars);
-  const down = Math.max(0, ...bars.map((g) => -g));
+/**
+ * The route's real grade for the next kilometre, one thin bar per sample
+ * (every 10 m), grouped per 100 m of the route. Each group is labelled with
+ * the steepest grade in it, so the number is always one you'll actually run.
+ * The groups sit on the route's own 100 m grid and the strip slides left as
+ * you run, so the bars glide towards "You" instead of jumping.
+ */
+function GradeAhead({ route, d }: { route: GpxRoute; d: number }) {
+  const perBar = Math.round(BAR_M / route.step);
+  const startM = Math.floor(d / BAR_M) * BAR_M;
+  const count = AHEAD_M / BAR_M + 1; // one extra group slides in from the right
+  const grades = gradeAhead(route, startM, count * BAR_M);
+  const groups: number[][] = [];
+  for (let k = 0; k < grades.length; k += perBar) groups.push(grades.slice(k, k + perBar));
+  // only what's in view sets the scale and the summary
+  const visible = gradeAhead(route, d, AHEAD_M);
+  const up = Math.max(STEEP_GRADE + 2, ...visible);
+  const down = Math.max(0, ...visible.map((g) => -g));
   const downShare = down > 0 ? Math.max(0.25, down / (up + down)) : 0;
   const upH = PLOT_H * (1 - downShare);
   const downH = PLOT_H * downShare;
-  const steepest = Math.max(...bars);
   const ticks = [0, 250, 500, 750, 1000];
+  const labels = groups.map(steepestOf);
+  const steepest = Math.max(...visible);
+  const shift = ((d - startM) / (count * BAR_M)) * 100; // % of the strip's own width
+  const viewLabels = labels.slice(0, AHEAD_M / BAR_M);
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
         <p className="text-[15px] font-bold">
-          Grade ahead <span className="font-medium text-mist">· average per 100 m, next 1 km</span>
+          Grade ahead <span className="font-medium text-mist">· every 10 m, steepest per 100 m, next 1 km</span>
         </p>
         <ul className="flex flex-wrap gap-x-3.5 gap-y-1 text-xs text-haze" aria-label="Colours">
           {BANDS.map((b) => (
@@ -198,36 +216,61 @@ function GradeAhead({ bars }: { bars: number[] }) {
       </div>
       <div
         role="img"
-        aria-label={`Grade over the next kilometre in 100 m steps: ${bars.map((g) => `${Math.round(g)}%`).join(", ")}. Steepest ${Math.round(steepest)}%.`}
-        className="flex gap-1"
+        aria-label={`Steepest grade in each 100 m of the next kilometre: ${viewLabels.map((g) => `${Math.round(g)}%`).join(", ")}. Steepest ${Math.round(steepest)}%.`}
+        className="relative overflow-hidden"
       >
-        {bars.map((g, k) => {
-          const b = band(g);
-          const h = g >= 0 ? Math.max((g / up) * upH, 3) : Math.max((-g / down) * downH, 3);
-          return (
-            <div key={k} className="flex min-w-0 flex-1 flex-col items-stretch">
-              <div className="flex flex-col justify-end" style={{ height: upH + 18 }}>
-                {g >= 0 && (
-                  <>
-                    <span className="mb-1 text-center text-xs font-bold text-white">{Math.round(g)}%</span>
-                    <span className={`rounded-t-[5px] ${b.bar}`} style={{ height: h }} />
-                  </>
+        <div
+          // a new 100 m group: jump into place without animating backwards
+          key={startM}
+          className="flex motion-safe:transition-transform motion-safe:duration-1000 motion-safe:ease-linear"
+          style={{
+            width: `${(count / (AHEAD_M / BAR_M)) * 100}%`,
+            transform: `translateX(-${shift}%)`,
+          }}
+        >
+          {groups.map((gs, k) => {
+            const label = labels[k];
+            const h = (g: number) => (g >= 0 ? Math.max((g / up) * upH, 2) : Math.max((-g / down) * downH, 2));
+            return (
+              <div key={k} className="flex min-w-0 flex-1 flex-col items-stretch pr-1">
+                <div className="flex flex-col justify-end" style={{ height: upH + 18 }}>
+                  {label >= 0 && (
+                    <span className="mb-1 text-center text-xs font-bold text-white">{Math.round(label)}%</span>
+                  )}
+                  <div className="flex items-end gap-px">
+                    {gs.map((g, j) => (
+                      <span
+                        key={j}
+                        className={`flex-1 rounded-t-[2px] ${g >= 0 ? band(g).bar : ""}`}
+                        style={{ height: g >= 0 ? h(g) : 0 }}
+                      />
+                    ))}
+                  </div>
+                </div>
+                <span className="-mr-1 h-0.5 bg-line" />
+                {down > 0 && (
+                  <div className="flex flex-col" style={{ height: downH + 18 }}>
+                    <div className="flex items-start gap-px">
+                      {gs.map((g, j) => (
+                        <span
+                          key={j}
+                          className={`flex-1 rounded-b-[2px] ${g < 0 ? band(g).bar : ""}`}
+                          style={{ height: g < 0 ? h(g) : 0 }}
+                        />
+                      ))}
+                    </div>
+                    {label < 0 && (
+                      <span className="mt-1 text-center text-xs font-bold text-white">
+                        {signed(Math.round(label))}%
+                      </span>
+                    )}
+                  </div>
                 )}
               </div>
-              <span className={`h-0.5 ${k === 0 ? "bg-lime" : "bg-line"}`} />
-              {down > 0 && (
-                <div className="flex flex-col" style={{ height: downH + 18 }}>
-                  {g < 0 && (
-                    <>
-                      <span className={`rounded-b-[5px] ${b.bar}`} style={{ height: h }} />
-                      <span className="mt-1 text-center text-xs font-bold text-white">{signed(Math.round(g))}%</span>
-                    </>
-                  )}
-                </div>
-              )}
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
+        <span aria-hidden="true" className="absolute top-0 bottom-0 left-0 w-0.5 bg-lime" />
       </div>
       <div aria-hidden="true" className="relative -mt-1 h-4 text-xs text-mist">
         {ticks.map((m) => (
