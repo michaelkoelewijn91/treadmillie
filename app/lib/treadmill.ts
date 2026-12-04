@@ -1,0 +1,155 @@
+import {
+  CONTROL_POINT,
+  DEFAULT_INCLINE_RANGE,
+  FTMS_SERVICE,
+  INCLINE_RANGE,
+  MACHINE_STATUS,
+  OP_REQUEST_CONTROL,
+  OP_RESPONSE,
+  RESULT_NOT_PERMITTED,
+  RESULT_OK,
+  RESULT_TIMEOUT,
+  TREADMILL_DATA,
+  parseInclineRange,
+  parseTreadmillData,
+  resultText,
+  setInclineCommand,
+  type ControlResult,
+  type InclineRange,
+  type TreadmillData,
+} from "./ftms";
+
+export interface TreadmillEvents {
+  /** a complete Treadmill Data record arrived (split packets already merged) */
+  onRecord: (data: TreadmillData) => void;
+  onDisconnect: () => void;
+  onStatus: (msg: string) => void;
+  log: (msg: string) => void;
+}
+
+const valueOf = (e: Event) => (e.target as BluetoothRemoteGATTCharacteristic).value!;
+
+/** FTMS treadmill connection: live data in, incline commands out. */
+export class Treadmill {
+  data: TreadmillData = {};
+  incRange: InclineRange = { ...DEFAULT_INCLINE_RANGE };
+
+  private device: BluetoothDevice | null = null;
+  private cp: BluetoothRemoteGATTCharacteristic | null = null;
+  private cpPending: { op: number; resolve: (r: ControlResult) => void } | null = null;
+
+  constructor(private events: TreadmillEvents) {}
+
+  get connected() {
+    return !!this.device?.gatt?.connected;
+  }
+  /** connected and exposing a control point, i.e. incline can be set */
+  get canControl() {
+    return !!this.cp;
+  }
+  get name() {
+    return this.device?.name || "treadmill";
+  }
+
+  async connect(bt: Bluetooth): Promise<void> {
+    const { onStatus, log } = this.events;
+    onStatus("Choose your treadmill…");
+    const device = await bt.requestDevice({ filters: [{ services: [FTMS_SERVICE] }] });
+    this.device = device;
+    device.addEventListener("gattserverdisconnected", this.handleDisconnect);
+    onStatus("Connecting…");
+    const server = await device.gatt!.connect();
+    const svc = await server.getPrimaryService(FTMS_SERVICE);
+
+    const data = await svc.getCharacteristic(TREADMILL_DATA);
+    data.addEventListener("characteristicvaluechanged", this.handleData);
+    await data.startNotifications();
+
+    try {
+      this.incRange = parseInclineRange(await (await svc.getCharacteristic(INCLINE_RANGE)).readValue());
+      log(`Incline range ${this.incRange.min}% … ${this.incRange.max}% step ${this.incRange.step}%`);
+    } catch {
+      log("Incline range not reported, assuming -3…40%");
+    }
+
+    try {
+      const st = await svc.getCharacteristic(MACHINE_STATUS);
+      st.addEventListener("characteristicvaluechanged", (e) =>
+        log("Machine status: 0x" + valueOf(e).getUint8(0).toString(16)),
+      );
+      await st.startNotifications();
+    } catch {
+      /* optional */
+    }
+
+    try {
+      const cp = await svc.getCharacteristic(CONTROL_POINT);
+      cp.addEventListener("characteristicvaluechanged", this.handleControlResponse);
+      await cp.startNotifications(); // enables indications – required before writing
+      this.cp = cp;
+    } catch {
+      this.cp = null;
+      log("No control point: incline control unavailable");
+    }
+  }
+
+  disconnect() {
+    if (this.device?.gatt?.connected) this.device.gatt.disconnect();
+  }
+
+  async requestControl(): Promise<boolean> {
+    const r = await this.cpWrite([OP_REQUEST_CONTROL]);
+    this.events.log("Request control → " + resultText(r));
+    return r === RESULT_OK;
+  }
+
+  async setIncline(pct: number): Promise<boolean> {
+    const cmd = setInclineCommand(pct);
+    let r = await this.cpWrite(cmd);
+    if (r === RESULT_NOT_PERMITTED) {
+      // lost control (e.g. after stop) → ask again once
+      if (await this.requestControl()) r = await this.cpWrite(cmd);
+    }
+    this.events.log(`Set incline ${pct.toFixed(1)}% → ${resultText(r)}`);
+    return r === RESULT_OK;
+  }
+
+  private async cpWrite(bytes: number[]): Promise<ControlResult> {
+    if (!this.cp) throw new Error("Not connected");
+    const op = bytes[0];
+    const p = new Promise<ControlResult>((resolve) => {
+      this.cpPending = { op, resolve };
+      setTimeout(() => {
+        if (this.cpPending?.op === op) {
+          this.cpPending = null;
+          resolve(RESULT_TIMEOUT);
+        }
+      }, 3000);
+    });
+    await this.cp.writeValueWithResponse(new Uint8Array(bytes));
+    return p;
+  }
+
+  private handleControlResponse = (e: Event) => {
+    const dv = valueOf(e);
+    if (dv.getUint8(0) !== OP_RESPONSE) return;
+    const op = dv.getUint8(1);
+    const result = dv.getUint8(2);
+    if (this.cpPending?.op === op) {
+      this.cpPending.resolve(result);
+      this.cpPending = null;
+    }
+  };
+
+  private handleData = (e: Event) => {
+    const { more, data } = parseTreadmillData(valueOf(e));
+    this.data = { ...this.data, ...data };
+    if (more) return; // wait for the rest of the record
+    this.events.onRecord(this.data);
+  };
+
+  private handleDisconnect = () => {
+    this.cp = null;
+    this.events.onDisconnect();
+  };
+}
