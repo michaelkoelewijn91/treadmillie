@@ -350,26 +350,6 @@ function InclineSettings({ s, onChange }: { s: Snapshot; onChange: (p: Partial<S
   return (
     <div className="flex flex-col gap-4 rounded-3xl bg-panel p-5.5">
       <p className="text-[17px] font-bold">Incline settings</p>
-      <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">
-        {INCLINE_FIELDS.map(({ key, label, unit, help, ...range }) => (
-          <label key={key} className="flex flex-col gap-1.5 text-[13px] font-medium text-mist">
-            {label}
-            <span className="flex h-13 items-center gap-1.5 rounded-[14px] bg-raised px-3.5 text-white focus-within:outline-3 focus-within:outline-lime">
-              <input
-                type="number"
-                inputMode="decimal"
-                value={st[key]}
-                {...range}
-                onChange={(e) => onChange({ [key]: e.target.value })}
-                aria-describedby={`help-${key}`}
-                className="w-full min-w-0 border-0 bg-transparent text-[22px] font-extrabold text-white outline-none"
-              />
-              {unit}
-            </span>
-            <Help id={`help-${key}`}>{help(s)}</Help>
-          </label>
-        ))}
-      </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <span id="source-label" className="text-sm font-bold">
           Position from
@@ -399,6 +379,26 @@ function InclineSettings({ s, onChange }: { s: Snapshot; onChange: (p: Partial<S
           Which device says how far along the route you are. Auto uses the watch when it's linked, otherwise the
           treadmill.
         </p>
+      </div>
+      <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">
+        {INCLINE_FIELDS.map(({ key, label, unit, help, ...range }) => (
+          <label key={key} className="flex flex-col gap-1.5 text-[13px] font-medium text-mist">
+            {label}
+            <span className="flex h-13 items-center gap-1.5 rounded-[14px] bg-raised px-3.5 text-white focus-within:outline-3 focus-within:outline-lime">
+              <input
+                type="number"
+                inputMode="decimal"
+                value={st[key]}
+                {...range}
+                onChange={(e) => onChange({ [key]: e.target.value })}
+                aria-describedby={`help-${key}`}
+                className="w-full min-w-0 border-0 bg-transparent text-[22px] font-extrabold text-white outline-none"
+              />
+              {unit}
+            </span>
+            <Help id={`help-${key}`}>{help(s)}</Help>
+          </label>
+        ))}
       </div>
       <div className="flex flex-col gap-1.5 text-sm text-mist">
         <InlineNumber
