@@ -51,9 +51,9 @@ Keep browser-only code (Web Bluetooth, `localStorage`, anything in `app/`) out o
 
 - **Map:** [Leaflet](https://leafletjs.com) with the free OpenStreetMap tiles (no key), darkened with a CSS filter in `app.css`.
 - **Place search:** OpenStreetMap's [Nominatim](https://nominatim.org) (no key, one request per search).
-- **Routing and elevation:** [openrouteservice](https://openrouteservice.org) round trips (`foot-hiking` for trails, `foot-walking` for roads) with `elevation: true`. The Worker calls it from `POST /api/route` (`worker/route.ts`), so the key never reaches the browser. Round trips are approximate, so the Worker asks up to three times, scaling the length each time, and keeps the closest.
+- **Routing and elevation:** [openrouteservice](https://openrouteservice.org) round trips (`foot-hiking` for trails, `foot-walking` for roads) with `elevation: true`. The Worker calls it at `api.heigit.org/openrouteservice` (the old `api.openrouteservice.org` host is shut down) from `POST /api/route` (`worker/route.ts`), so the key never reaches the browser. Round trips are approximate, so the Worker asks up to three times, scaling the length each time, and keeps the closest.
 
-openrouteservice needs a free API key: sign up at [openrouteservice.org](https://openrouteservice.org/dev/#/signup), create a token, then
+openrouteservice needs a free API key: sign up at [account.heigit.org](https://account.heigit.org), create a token, then
 
 ```bash
 pnpm exec wrangler secret put ORS_API_KEY        # for the deployed Worker
