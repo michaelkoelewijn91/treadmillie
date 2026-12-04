@@ -43,6 +43,12 @@ function set(key: string, value: unknown) {
 export interface StoredRoute {
   fileName: string;
   text: string;
+  /** the name given in the route library, if it was renamed there */
+  name?: string;
+  /** where it came from, for the route library */
+  source?: "upload" | "builder";
+  /** already added to the route library (so a route deleted there isn't added back on reload) */
+  saved?: boolean;
 }
 export const loadStoredRoute = () => get<StoredRoute>(ROUTE_KEY);
 export const storeRoute = (r: StoredRoute | null) => set(ROUTE_KEY, r);

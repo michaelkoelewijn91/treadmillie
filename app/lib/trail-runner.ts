@@ -11,8 +11,18 @@ import {
   storeRoute,
   storeSettings,
   storeSpot,
+  type StoredRoute,
 } from "./storage";
 import { parseZones, type HrZones } from "./hr-zones";
+import {
+  loadGpxText,
+  recordRun,
+  renameRoute,
+  routeId,
+  saveRoute,
+  type LibraryRoute,
+  type RouteSource,
+} from "./library";
 import { Treadmill } from "./treadmill";
 import { Watch, type WatchData } from "./watch";
 
@@ -114,6 +124,8 @@ export interface Snapshot {
   session: Session | null;
   /** where the last unfinished run on this route stopped, in metres */
   savedSpot: number | null;
+  /** the loaded route's id in the route library */
+  libraryId: string | null;
 }
 
 interface Tracker {
@@ -151,6 +163,10 @@ export class TrailRunner {
 
   private route: GpxRoute | null = null;
   private routeError: string | null = null;
+  /** the loaded route's id in the route library, and its key for the resume spot */
+  private libraryId: string | null = null;
+  private spotKey = "";
+  private stored: StoredRoute | null = null;
   private following = false;
   private routeDist = 0;
   private trackers = freshTrackers();
@@ -256,6 +272,7 @@ export class TrailRunner {
       heartRate: this.heartRate(),
       session: this.sessionView(),
       savedSpot: this.savedSpot,
+      libraryId: this.libraryId,
     };
   }
 
@@ -288,7 +305,8 @@ export class TrailRunner {
         this.settings = { ...this.settings, ...rest, hrZones: parseZones(rest.hrZones) };
       }
       const r = loadStoredRoute();
-      if (r) this.useGpx(r.text, r.fileName, false);
+      // adds a route from before the library (or fresh from the builder) to it
+      if (r) this.useGpx(r.text, r.fileName, false, r.source ?? "upload", r.name, r.saved);
       this.emit();
     }
     if (!this.timer) this.timer = setInterval(() => void this.tick(), 1000);
@@ -390,22 +408,93 @@ export class TrailRunner {
       this.routeError = "GPX error: " + errorMessage(err);
       return this.emit();
     }
-    this.useGpx(text, file.name, true);
+    this.useGpx(text, file.name, true, "upload");
     this.emit();
   };
 
-  private useGpx(text: string, fileName: string, store: boolean) {
+  /** Load a route from the library. */
+  loadFromLibrary = async (r: LibraryRoute) => {
+    let text: string | undefined;
     try {
-      this.route = parseGpx(text, fileName);
-      this.routeError = null;
-      this.routeDist = 0;
-      this.savedSpot = loadSpot(routeKey(this.route));
-      if (store) storeRoute({ fileName, text });
+      text = await loadGpxText(r.id);
+    } catch (err) {
+      this.log("Library error: " + errorMessage(err));
+    }
+    if (!text) {
+      this.routeError = `Couldn't read "${r.name}" from the route library.`;
+      return this.emit();
+    }
+    this.useGpx(text, r.fileName, true, r.source, r.name);
+    this.emit();
+  };
+
+  /** Rename a library route; the loaded route follows if it's the same one. */
+  renameLibraryRoute = async (id: string, name: string) => {
+    const r = await renameRoute(id, name).catch((err) => this.log("Library error: " + errorMessage(err)));
+    if (r) this.applyLibraryName(r);
+  };
+
+  private applyLibraryName(r: LibraryRoute) {
+    if (!this.route || this.libraryId !== r.id || this.route.name === r.name) return;
+    this.route = { ...this.route, name: r.name };
+    if (this.stored) {
+      this.stored.name = r.name;
+      storeRoute(this.stored);
+    }
+    this.emit();
+  }
+
+  /**
+   * Parse and load a GPX, and add it to the route library (or mark it used).
+   * `name` is the library's name for it, when it was renamed there.
+   */
+  private useGpx(text: string, fileName: string, store: boolean, source: RouteSource, name?: string, saved = false) {
+    let parsed: GpxRoute;
+    try {
+      parsed = parseGpx(text, fileName);
     } catch (err) {
       this.routeError = "GPX error: " + errorMessage(err);
       this.route = null;
       this.savedSpot = null;
+      this.libraryId = null;
+      return;
     }
+    this.spotKey = routeKey(parsed); // from the file's own name, so renaming keeps the resume spot
+    this.route = name ? { ...parsed, name } : parsed;
+    this.routeError = null;
+    this.routeDist = 0;
+    this.savedSpot = loadSpot(this.spotKey);
+    this.libraryId = routeId(text);
+    const stored: StoredRoute = (this.stored = { fileName, text, source, name, saved });
+    if (store) storeRoute(stored);
+    if (saved) return;
+    saveRoute(text, parsed, source).then(
+      (r) => {
+        if (this.stored !== stored) return; // another route was loaded meanwhile
+        stored.saved = true;
+        storeRoute(stored);
+        this.applyLibraryName(r);
+      },
+      (err) => this.log("Couldn't save the route to the library: " + errorMessage(err)),
+    );
+  }
+
+  /** Add this run to the route's stats in the library. */
+  private recordToLibrary(finished: boolean) {
+    const s = this.session;
+    if (!s || !this.libraryId) return;
+    const splits: number[] = [];
+    if (s.startDist < 1) {
+      for (const p of s.samples) while (p.d >= (splits.length + 1) * 1000) splits.push(p.t);
+    }
+    recordRun(this.libraryId, {
+      at: s.startedAt,
+      startM: Math.round(s.startDist),
+      endM: Math.round(this.routeDist),
+      elapsedS: Math.round(s.activeMs / 1000),
+      finished,
+      splits,
+    }).catch((err) => this.log("Couldn't save the run to the library: " + errorMessage(err)));
   }
 
   /** Start following the route, from the start or from `fromM` metres in. */
@@ -492,7 +581,8 @@ export class TrailRunner {
     this.following = false;
     this.targetIncline = null;
     this.savedSpot = this.routeDist;
-    storeSpot(routeKey(this.route), this.routeDist);
+    storeSpot(this.spotKey, this.routeDist);
+    this.recordToLibrary(false);
     this.setStatus("Run ended");
   };
 
@@ -537,6 +627,7 @@ export class TrailRunner {
     this.recordSample();
     this.savedSpot = null;
     clearSpot();
+    this.recordToLibrary(true);
     this.setStatus("Route finished! Incline back to 0%.");
     try {
       await this.treadmill.setIncline(Math.max(0, this.treadmill.incRange.min));

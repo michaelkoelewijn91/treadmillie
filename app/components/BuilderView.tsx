@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router";
 import { km } from "~/lib/format";
 import { buildLoop, downloadGpx, searchPlace, type BuiltRoute, type Surface } from "~/lib/route-builder";
 import { summit } from "~/lib/route-analysis";
+import { saveRoute } from "~/lib/library";
 import { loadBuilder, storeBuilder, storeRoute } from "~/lib/storage";
 import {
   ArrowLeftIcon,
@@ -118,7 +119,7 @@ export function BuilderView() {
 
   const runIt = () => {
     if (!result) return;
-    storeRoute({ fileName: result.fileName, text: result.gpx });
+    storeRoute({ fileName: result.fileName, text: result.gpx, source: "builder" });
     navigate("/");
   };
 
@@ -381,7 +382,13 @@ function ResultCard({
       </ProfileChart>
       <KmAxis totalM={route.total} className="-mt-1.5" />
       <div className="flex flex-wrap gap-3">
-        <Action onClick={() => downloadGpx(r)} className={`${btn.outline} h-14 flex-[1_1_200px] text-[17px]`}>
+        <Action
+          onClick={() => {
+            downloadGpx(r);
+            saveRoute(r.gpx, r.route, "builder").catch(() => {});
+          }}
+          className={`${btn.outline} h-14 flex-[1_1_200px] text-[17px]`}
+        >
           <DownloadIcon size={18} />
           Download GPX
         </Action>
