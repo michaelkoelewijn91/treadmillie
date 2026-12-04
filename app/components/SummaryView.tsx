@@ -6,6 +6,7 @@ import { PlayIcon } from "./icons";
 import { KmAxis, ProfileChart } from "./ProfileChart";
 import { StoppedScene, SunriseScene } from "./scenes";
 import { anchorX } from "./RunView";
+import { ShareToStrava } from "./ShareToStrava";
 import { btn } from "./ui";
 import { usePartOfDay } from "./usePartOfDay";
 
@@ -165,6 +166,7 @@ export function SummaryView({ s, runner }: { s: Snapshot; runner: TrailRunner })
                   Resume from {km(pos, 1)} km
                 </button>
               )}
+              <ShareToStrava route={route} session={session} posM={pos} />
               <button
                 type="button"
                 onClick={runner.closeSummary}

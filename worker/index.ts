@@ -7,9 +7,10 @@
 // folder: it runs on the Workers runtime, not in the browser.
 
 import { generateRoute, RouteError } from "./route";
+import { handleStrava, type StravaSecrets } from "./strava";
 
-/** Secrets: `wrangler secret put ORS_API_KEY` (and .dev.vars locally). */
-type Secrets = { ORS_API_KEY?: string };
+/** Secrets: `wrangler secret put ORS_API_KEY` (and .dev.vars locally); Strava's are in strava.ts. */
+type Secrets = { ORS_API_KEY?: string } & StravaSecrets;
 
 export default {
   async fetch(request, env) {
@@ -43,6 +44,9 @@ export default {
         return Response.json({ error: `Couldn't make a route (${detail}). Try again in a moment.` }, { status: 502 });
       }
     }
+
+    const strava = await handleStrava(request, env as Env & Secrets);
+    if (strava) return strava;
 
     return Response.json({ error: "Not found" }, { status: 404 });
   },
