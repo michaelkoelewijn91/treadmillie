@@ -6,7 +6,9 @@
 // So when the first answer is more than TOLERANCE off, ask again with the
 // length scaled by how far off it was, and keep whichever came closest.
 
-const ORS_URL = "https://api.openrouteservice.org/v2/directions";
+// api.openrouteservice.org was shut down in November 2026 (it answers 410 Gone);
+// HeiGIT serves the same API, with the same keys, from api.heigit.org.
+const ORS_URL = "https://api.heigit.org/openrouteservice/v2/directions";
 const PROFILES = { trails: "foot-hiking", roads: "foot-walking" } as const;
 const MIN_M = 1000;
 const MAX_M = 100_000;
