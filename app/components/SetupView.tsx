@@ -283,12 +283,61 @@ export const clampPct = (p: number) => Math.min(Math.max(p, 6), 94);
 
 type NumericKey = Exclude<keyof Settings, "source" | "hrZones">;
 
-const INCLINE_FIELDS: { key: NumericKey; label: string; unit: string; min: number; max: number; step: number }[] = [
-  { key: "scale", label: "Incline scale", unit: "%", min: 10, max: 200, step: 10 },
-  { key: "maxInc", label: "Max incline", unit: "%", min: 0, max: 40, step: 0.5 },
-  { key: "minInc", label: "Min incline", unit: "%", min: -3, max: 10, step: 0.5 },
-  { key: "ahead", label: "Look-ahead", unit: "m", min: 0, max: 100, step: 5 },
+const INCLINE_FIELDS: {
+  key: NumericKey;
+  label: string;
+  unit: string;
+  min: number;
+  max: number;
+  step: number;
+  help: (s: Snapshot) => string;
+}[] = [
+  {
+    key: "scale",
+    label: "Incline scale",
+    unit: "%",
+    min: 10,
+    max: 200,
+    step: 10,
+    help: () => "Makes the route's hills gentler or steeper. At 50%, a 10% climb becomes 5%.",
+  },
+  {
+    key: "ahead",
+    label: "Look-ahead",
+    unit: "m",
+    min: 0,
+    max: 100,
+    step: 5,
+    help: () =>
+      "Sets the incline for the route this far ahead of you, so the slow incline motor is ready when the hill starts.",
+  },
+  {
+    key: "minInc",
+    label: "Min incline",
+    unit: "%",
+    min: -3,
+    max: 10,
+    step: 0.5,
+    help: (s) =>
+      `The lowest it goes on descents; steeper downhills are held here. Your treadmill goes down to ${signed(s.incRange.min, 0)}%.`,
+  },
+  {
+    key: "maxInc",
+    label: "Max incline",
+    unit: "%",
+    min: 0,
+    max: 40,
+    step: 0.5,
+    help: (s) =>
+      `The treadmill never goes steeper than this; steeper parts are capped. Your treadmill goes up to ${s.incRange.max}%.`,
+  },
 ];
+
+const Help = ({ id, children }: { id: string; children: ReactNode }) => (
+  <p id={id} className="text-xs leading-snug font-normal text-mist">
+    {children}
+  </p>
+);
 
 const SOURCES: { value: SourceSetting; label: string }[] = [
   { value: "auto", label: "Auto" },
@@ -301,29 +350,16 @@ function InclineSettings({ s, onChange }: { s: Snapshot; onChange: (p: Partial<S
   return (
     <div className="flex flex-col gap-4 rounded-3xl bg-panel p-5.5">
       <p className="text-[17px] font-bold">Incline settings</p>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {INCLINE_FIELDS.map(({ key, label, unit, ...range }) => (
-          <label key={key} className="flex flex-col gap-1.5 text-[13px] font-medium text-mist">
-            {label}
-            <span className="flex h-13 items-center gap-1.5 rounded-[14px] bg-raised px-3.5 text-white focus-within:outline-3 focus-within:outline-lime">
-              <input
-                type="number"
-                inputMode="decimal"
-                value={st[key]}
-                {...range}
-                onChange={(e) => onChange({ [key]: e.target.value })}
-                className="w-full min-w-0 border-0 bg-transparent text-[22px] font-extrabold text-white outline-none"
-              />
-              {unit}
-            </span>
-          </label>
-        ))}
-      </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <span id="source-label" className="text-sm font-bold">
           Position from
         </span>
-        <div role="group" aria-labelledby="source-label" className="inline-flex rounded-full bg-raised p-1">
+        <div
+          role="group"
+          aria-labelledby="source-label"
+          aria-describedby="help-source"
+          className="inline-flex rounded-full bg-raised p-1"
+        >
           {SOURCES.map((o) => (
             <button
               key={o.value}
@@ -339,8 +375,32 @@ function InclineSettings({ s, onChange }: { s: Snapshot; onChange: (p: Partial<S
           ))}
         </div>
         <span className="text-sm text-mist">{st.source === "auto" ? `Using ${s.activeSource}` : ""}</span>
+        <p id="help-source" className="basis-full text-xs leading-snug text-mist">
+          Which device says how far along the route you are. Auto uses the watch when it's linked, otherwise the
+          treadmill.
+        </p>
       </div>
-      <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-mist">
+      <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">
+        {INCLINE_FIELDS.map(({ key, label, unit, help, ...range }) => (
+          <label key={key} className="flex flex-col gap-1.5 text-[13px] font-medium text-mist">
+            {label}
+            <span className="flex h-13 items-center gap-1.5 rounded-[14px] bg-raised px-3.5 text-white focus-within:outline-3 focus-within:outline-lime">
+              <input
+                type="number"
+                inputMode="decimal"
+                value={st[key]}
+                {...range}
+                onChange={(e) => onChange({ [key]: e.target.value })}
+                aria-describedby={`help-${key}`}
+                className="w-full min-w-0 border-0 bg-transparent text-[22px] font-extrabold text-white outline-none"
+              />
+              {unit}
+            </span>
+            <Help id={`help-${key}`}>{help(s)}</Help>
+          </label>
+        ))}
+      </div>
+      <div className="flex flex-col gap-1.5 text-sm text-mist">
         <InlineNumber
           label="Watch calibration"
           unit="%"
@@ -349,8 +409,13 @@ function InclineSettings({ s, onChange }: { s: Snapshot; onChange: (p: Partial<S
           max={150}
           step={1}
           onChange={(v) => onChange({ watchCal: v })}
+          describedBy="help-watchCal"
         />
+        <Help id="help-watchCal">Corrects the watch's distance. If it shows 9.8 km when you ran 10 km, set 102%.</Help>
+      </div>
+      <div className="flex flex-col gap-1.5 text-sm text-mist">
         <ZonesSetting zones={st.hrZones} onChange={(z) => onChange({ hrZones: z })} />
+        <Help id="help-zones">With zones, the run screen shows which zone you're in.</Help>
       </div>
     </div>
   );
@@ -364,6 +429,7 @@ function InlineNumber(p: {
   max: number;
   step: number;
   onChange: (v: string) => void;
+  describedBy?: string;
 }) {
   return (
     <label className="inline-flex items-center gap-2">
@@ -376,6 +442,7 @@ function InlineNumber(p: {
         max={p.max}
         step={p.step}
         onChange={(e) => p.onChange(e.target.value)}
+        aria-describedby={p.describedBy}
         className="h-9 w-16 rounded-xl border-0 bg-raised px-2.5 text-center font-bold text-white"
       />
       {p.unit}
