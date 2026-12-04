@@ -1,4 +1,4 @@
-# Treadmillie 🏃
+# Trailrunner 🏃
 
 Run GPX routes on your treadmill. The app connects to an FTMS treadmill (built for the Cardiostrong IT70) over Web Bluetooth, follows the route's slope and sets the incline for you, like Kinomap does. A Garmin watch in Virtual Run mode (RSC + heart rate) can be used as the distance source.
 
@@ -30,7 +30,7 @@ First time:
 ```bash
 pnpm install
 pnpm exec wrangler login   # opens the browser to sign in to Cloudflare
-pnpm run deploy            # builds and deploys; prints the https://treadmillie.<your-subdomain>.workers.dev URL
+pnpm run deploy            # builds and deploys; prints the https://trailrunner.<your-subdomain>.workers.dev URL
 ```
 
 After that, `pnpm run deploy` is all you need. (Use `run`: plain `pnpm deploy` is a built-in pnpm command.) Other useful commands:

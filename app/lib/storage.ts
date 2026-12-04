@@ -1,6 +1,7 @@
 // Small localStorage helpers. Every call is wrapped: storage can be full,
 // disabled, or (during pre-rendering) missing.
 
+// Keys keep the old "treadmillie" prefix so saved routes and settings survive the rename.
 const ROUTE_KEY = "treadmillie:route";
 const SPOT_KEY = "treadmillie:spot";
 const SETTINGS_KEY = "treadmillie:settings";
