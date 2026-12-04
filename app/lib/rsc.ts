@@ -5,6 +5,8 @@ export const RSC_SERVICE = 0x1814;
 export const RSC_MEASUREMENT = 0x2a53;
 export const HR_SERVICE = 0x180d;
 export const HR_MEASUREMENT = 0x2a37;
+export const BATTERY_SERVICE = 0x180f;
+export const BATTERY_LEVEL = 0x2a19;
 
 export interface RscData {
   speedKmh: number;

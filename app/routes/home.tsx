@@ -1,49 +1,23 @@
-import { Bubble } from "~/components/Bubble";
-import { ElevationProfile } from "~/components/ElevationProfile";
-import { Header } from "~/components/Header";
-import { LogPanel } from "~/components/LogPanel";
-import { SettingsPanel } from "~/components/SettingsPanel";
-import { StatTiles } from "~/components/StatTiles";
-import { Toolbar } from "~/components/Toolbar";
+import { RunView } from "~/components/RunView";
+import { SetupView } from "~/components/SetupView";
+import { SummaryView } from "~/components/SummaryView";
 import { useTrailRunner } from "~/hooks/useTrailRunner";
-import { buildTiles } from "~/lib/tiles";
 import type { Route } from "./+types/home";
 
 export function meta({}: Route.MetaArgs) {
   return [
-    { title: "Treadmill GPX runner" },
+    { title: "Treadmillie" },
     { name: "description", content: "Run GPX routes on an FTMS treadmill: the incline follows the hills." },
+    { name: "theme-color", content: "#0f1433" },
   ];
 }
 
+/** Three screens, picked by the run session: plan, run, and the recap after. */
 export default function Home() {
   const { runner, snapshot: s } = useTrailRunner();
+  const state = s.route ? s.session?.state : undefined;
 
-  return (
-    <main className="mx-auto max-w-[900px] p-4.5">
-      <Header />
-      <Toolbar
-        treadmillConnected={s.treadmillConnected}
-        watchConnected={s.watchConnected}
-        canFollow={!!s.route && (s.treadmillCanControl || s.watchConnected)}
-        following={s.following}
-        onConnect={runner.connectTreadmill}
-        onDisconnect={runner.disconnectTreadmill}
-        onToggleWatch={runner.toggleWatch}
-        onGpx={runner.loadGpx}
-        onToggleRoute={runner.toggleRoute}
-      />
-      <Bubble>{s.status}</Bubble>
-      <Bubble className="bg-ice">{s.routeInfo}</Bubble>
-      <SettingsPanel settings={s.settings} onChange={runner.updateSettings} />
-      <ElevationProfile
-        route={s.route}
-        routeDist={s.routeDist}
-        following={s.following}
-        speedKmh={s.treadmill.speedKmh ?? 0}
-      />
-      <StatTiles tiles={buildTiles(s)} />
-      <LogPanel text={s.log} />
-    </main>
-  );
+  if (state === "running" || state === "paused") return <RunView s={s} runner={runner} />;
+  if (state === "finished" || state === "stopped") return <SummaryView s={s} runner={runner} />;
+  return <SetupView s={s} runner={runner} />;
 }

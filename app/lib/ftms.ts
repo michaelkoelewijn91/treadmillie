@@ -66,6 +66,10 @@ export function parseInclineRange(dv: DataView): InclineRange {
 // ---------- Control point ----------
 export const OP_REQUEST_CONTROL = 0x00;
 export const OP_SET_INCLINE = 0x03;
+export const OP_START_RESUME = 0x07;
+export const OP_STOP_PAUSE = 0x08;
+export const STOP_PAUSE_STOP = 0x01;
+export const STOP_PAUSE_PAUSE = 0x02;
 export const OP_RESPONSE = 0x80;
 
 /** 1 = success, 5 = control not permitted, -1 = timeout (ours, not FTMS) */

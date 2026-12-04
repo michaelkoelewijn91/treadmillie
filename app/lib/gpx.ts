@@ -1,5 +1,14 @@
+export interface Waypoint {
+  name: string;
+  /** metres along the route */
+  d: number;
+}
+
 export interface GpxRoute {
   name: string;
+  fileName: string;
+  /** GPX waypoints (aid stations etc.) that lie on the track, in route order */
+  waypoints: Waypoint[];
   /** metres between samples in `ele` / `grade` */
   step: number;
   /** smoothed elevation every `step` metres */
@@ -21,6 +30,7 @@ interface Point {
 const STEP = 10; // resample every 10 m
 const SMOOTH = 3; // ±3 samples = ±30 m – GPS elevation is noisy
 const GRADE_WINDOW = 2; // grade over a 40 m window
+const WAYPOINT_MAX_OFFSET = 300; // ignore waypoints further than this from the track
 
 export function parseGpx(text: string, fileName: string): GpxRoute {
   const xml = new DOMParser().parseFromString(text, "application/xml");
@@ -78,9 +88,46 @@ export function parseGpx(text: string, fileName: string): GpxRoute {
     else descent -= dz;
   }
 
+  // waypoints: snap each to the nearest track point
+  const waypoints: Waypoint[] = [];
+  for (const w of xml.getElementsByTagNameNS("*", "wpt")) {
+    const p = { lat: Number(w.getAttribute("lat")), lon: Number(w.getAttribute("lon")) };
+    if (isNaN(p.lat) || isNaN(p.lon)) continue;
+    let best = Infinity;
+    let bestJ = 0;
+    raw.forEach((r, j) => {
+      const dd = haversine(p, r);
+      if (dd < best) { best = dd; bestJ = j; }
+    });
+    if (best > WAYPOINT_MAX_OFFSET) continue;
+    const wName = childText(w, "name") || `Aid ${waypoints.length + 1}`;
+    waypoints.push({ name: wName, d: dist[bestJ] });
+  }
+  waypoints.sort((a, b) => a.d - b.d);
+
+  const trk = xml.getElementsByTagNameNS("*", "trk")[0] ?? xml.getElementsByTagNameNS("*", "rte")[0];
   const name =
-    xml.getElementsByTagNameNS("*", "name")[0]?.textContent?.trim() || fileName.replace(/\.gpx$/i, "");
-  return { name, step: STEP, ele: sm, grade, total, ascent, descent, maxGrade: Math.max(...grade) };
+    (trk && childText(trk, "name")) ||
+    xml.getElementsByTagNameNS("*", "name")[0]?.textContent?.trim() ||
+    fileName.replace(/\.gpx$/i, "");
+  return {
+    name,
+    fileName,
+    waypoints,
+    step: STEP,
+    ele: sm,
+    grade,
+    total,
+    ascent,
+    descent,
+    maxGrade: Math.max(...grade),
+  };
+}
+
+/** Text of a direct child element (not a nested one), trimmed. */
+function childText(el: Element, tag: string): string {
+  for (const c of el.children) if (c.localName === tag) return c.textContent?.trim() ?? "";
+  return "";
 }
 
 export function haversine(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {

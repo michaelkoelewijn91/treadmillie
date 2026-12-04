@@ -1,0 +1,391 @@
+import type { ReactNode } from "react";
+import { km, num, signed } from "~/lib/format";
+import { capWarnings, estimateHours, summit } from "~/lib/route-analysis";
+import type { Settings, Snapshot, SourceSetting, TrailRunner } from "~/lib/trail-runner";
+import { ArrowRightIcon, CheckIcon, Logo, PlayIcon, TreadmillIcon, WarningIcon, WatchIcon } from "./icons";
+import { LogPanel } from "./LogPanel";
+import { KmAxis, ProfileChart } from "./ProfileChart";
+import { SetupScene } from "./scenes";
+import { btn, Chip, FileButton, Strong } from "./ui";
+import { usePartOfDay } from "./usePartOfDay";
+
+const GPX_ACCEPT = ".gpx,application/gpx+xml";
+
+export function SetupView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
+  const route = s.route;
+  const partOfDay = usePartOfDay();
+  const canStart = !!route && (s.treadmillCanControl || s.watchConnected);
+  const ready = [s.treadmillConnected, s.watchConnected, !!route].filter(Boolean).length;
+
+  return (
+    <div className="min-h-screen px-[clamp(16px,3vw,40px)] py-6.5">
+      <div className="mx-auto flex max-w-[1360px] flex-wrap items-stretch gap-6">
+        {/* hero */}
+        <section className="relative min-h-[560px] min-w-0 flex-[1_1_460px] overflow-hidden rounded-[32px] bg-hero p-10 lg:min-h-[848px]">
+          <SetupScene />
+          <div className="relative flex items-center gap-3">
+            <Logo size={34} />
+            <span className="text-[22px] font-extrabold">Treadmillie</span>
+          </div>
+          <h1 className="relative mt-14 text-[clamp(44px,5vw,64px)] leading-none font-extrabold tracking-[-0.03em] [overflow-wrap:anywhere]">
+            {route ? (
+              <>
+                {partOfDay === "night" ? "Tonight's" : "Today's"} stage:
+                <br />
+                <span className="text-lime">{route.name}.</span>
+              </>
+            ) : (
+              <>
+                Pick {partOfDay === "night" ? "tonight's" : "today's"}
+                <br />
+                <span className="text-lime">stage.</span>
+              </>
+            )}
+          </h1>
+          <p className="relative mt-4.5 max-w-[380px] text-lg leading-[1.45] text-haze">
+            Load a route, link your gear, and the treadmill climbs with you.
+          </p>
+          {route && (
+            <div className="relative mt-7 flex flex-wrap gap-2.5">
+              <Chip>
+                <Strong>{km(route.total)}</Strong> km
+              </Chip>
+              <Chip>
+                <Strong>+{Math.round(route.ascent)}</Strong> m up
+              </Chip>
+              <Chip>
+                est. <Strong>{hoursRange(estimateHours(route))}</Strong>
+              </Chip>
+            </div>
+          )}
+        </section>
+
+        {/* checklist */}
+        <section className="flex min-w-0 flex-[1.3_1_520px] flex-col gap-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="text-[30px] font-extrabold tracking-[-0.02em]">Pre-run check</h2>
+            <span
+              className={`inline-flex items-center gap-2 rounded-full bg-panel px-3.5 py-2 text-sm font-semibold ${ready === 3 ? "text-lime" : "text-haze"}`}
+            >
+              {ready === 3 && <CheckIcon size={14} />}
+              {ready} of 3 ready
+            </span>
+          </div>
+
+          {s.status && (
+            <p role="status" className="rounded-2xl bg-raised px-4 py-3 text-sm text-haze">
+              {s.status}
+            </p>
+          )}
+
+          <div className="flex flex-wrap gap-4">
+            <DeviceCard
+              icon={<TreadmillIcon size={24} className="text-lime" />}
+              name="Treadmill"
+              detail={
+                s.treadmillConnected
+                  ? `FTMS · ${signed(s.incRange.min, 0)} to ${s.incRange.max}%${s.treadmillCanControl ? "" : " · read-only"}`
+                  : "Any FTMS treadmill"
+              }
+              linked={s.treadmillConnected}
+              onConnect={runner.connectTreadmill}
+              onDisconnect={runner.disconnectTreadmill}
+            />
+            <DeviceCard
+              icon={<WatchIcon size={24} className="text-pink" />}
+              name={s.watchConnected ? "Garmin watch" : "Garmin watch (optional)"}
+              detail={
+                s.watchConnected
+                  ? [
+                      s.watch.heartRate ? `HR ${s.watch.heartRate} bpm` : "Linked",
+                      s.watch.battery !== undefined && `${s.watch.battery}% battery`,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")
+                  : 'Start "Virtual Run" first'
+              }
+              linked={s.watchConnected}
+              onConnect={runner.toggleWatch}
+              onDisconnect={runner.toggleWatch}
+            />
+          </div>
+
+          {/* route */}
+          <div className="flex flex-col gap-3.5 rounded-3xl bg-panel p-5.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[17px] font-bold">{route ? route.name : "No route yet"}</p>
+                <p className="mt-0.5 text-sm text-mist">
+                  {route
+                    ? [
+                        route.fileName,
+                        `+${Math.round(route.ascent)} m / −${Math.round(route.descent)} m`,
+                        route.waypoints.length > 0 &&
+                          `${route.waypoints.length} aid station${route.waypoints.length === 1 ? "" : "s"}`,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")
+                    : "A GPX file with elevation. Waypoints on the track show up as aid stations."}
+                </p>
+              </div>
+              <FileButton
+                accept={GPX_ACCEPT}
+                onFile={runner.loadGpx}
+                className={`${route ? btn.outline : btn.primary} h-11 px-4.5 text-sm`}
+              >
+                {route ? "Replace GPX" : "Load GPX"}
+              </FileButton>
+            </div>
+            {s.routeError && <Warning>{s.routeError}</Warning>}
+            {route && <MiniProfile s={s} />}
+          </div>
+
+          <InclineSettings s={s} onChange={runner.updateSettings} />
+
+          <div className="mt-auto flex flex-wrap gap-3">
+            {route && s.savedSpot !== null && s.savedSpot > 0 && (
+              <button
+                type="button"
+                disabled={!canStart}
+                onClick={() => runner.startRun(s.savedSpot!)}
+                className={`${btn.outline} h-16 flex-[1_1_220px] text-lg`}
+              >
+                <PlayIcon size={16} />
+                Resume from {km(s.savedSpot, 1)} km
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={!canStart}
+              onClick={() => runner.startRun(0)}
+              className={`${btn.primary} h-16 flex-[1_1_220px] text-lg`}
+            >
+              Start route
+              <ArrowRightIcon size={20} />
+            </button>
+          </div>
+          {!canStart && (
+            <p className="-mt-2 text-center text-sm text-mist">
+              {route ? "Link the treadmill or your watch to start." : "Load a route to start."}
+            </p>
+          )}
+          <LogPanel text={s.log} />
+        </section>
+      </div>
+    </div>
+  );
+}
+
+const hoursRange = ([a, b]: [number, number]) => {
+  const lo = Math.max(1, Math.round(a));
+  const hi = Math.max(lo, Math.round(b));
+  if (b < 1.5) return `${Math.round(a * 60)}–${Math.round(b * 60)} min`;
+  return lo === hi ? `${lo} h` : `${lo}–${hi} h`;
+};
+
+function DeviceCard(p: {
+  icon: ReactNode;
+  name: string;
+  detail: string;
+  linked: boolean;
+  onConnect: () => void;
+  onDisconnect: () => void;
+}) {
+  return (
+    <div className="flex min-w-0 flex-[1_1_240px] items-center gap-3.5 rounded-3xl bg-panel p-5">
+      <span className="flex size-12 flex-none items-center justify-center rounded-2xl bg-raised">{p.icon}</span>
+      <div className="min-w-0 flex-1">
+        <p className="text-[17px] font-bold">{p.name}</p>
+        <p className="mt-0.5 text-sm text-mist">{p.detail}</p>
+      </div>
+      {p.linked ? (
+        <button
+          type="button"
+          onClick={p.onDisconnect}
+          title={`Disconnect ${p.name.toLowerCase()}`}
+          className="group inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-full px-2 text-[13px] font-bold text-lime"
+        >
+          <span className="size-[9px] rounded-full bg-lime group-hover:bg-flame" />
+          <span className="group-hover:hidden">Linked</span>
+          <span className="hidden text-flame group-hover:inline">Unlink</span>
+        </button>
+      ) : (
+        <button type="button" onClick={p.onConnect} className={`${btn.primary} h-11 px-4.5 text-sm`}>
+          Connect
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Warning({ children }: { children: ReactNode }) {
+  return (
+    <p className="flex items-center gap-2.5 rounded-[14px] bg-warn-bg px-3.5 py-3 text-sm text-warn">
+      <WarningIcon size={18} className="flex-none text-flame" />
+      <span>{children}</span>
+    </p>
+  );
+}
+
+function MiniProfile({ s }: { s: Snapshot }) {
+  const route = s.route!;
+  const top = summit(route);
+  const st = s.settings;
+  const scale = num(st.scale, 100) / 100;
+  const maxI = Math.min(Number(st.maxInc), s.incRange.max);
+  const minI = Math.max(Number(st.minInc), s.incRange.min);
+  const warnings = capWarnings(route, scale, minI, maxI);
+  return (
+    <>
+      <ProfileChart
+        route={route}
+        look="flat"
+        fill="var(--color-track)"
+        padTop={40}
+        padBottom={10}
+        label={`Route elevation profile, highest point ${Math.round(top.ele)} m`}
+        className="h-[110px] overflow-hidden rounded-2xl bg-raised"
+      >
+        {(geo) => (
+          <>
+            <span
+              className="absolute -translate-x-1/2 -translate-y-[120%] text-xs font-semibold whitespace-nowrap"
+              style={{ left: `${clampPct(geo.left(top.d))}%`, top: `${geo.top(top.ele)}%` }}
+            >
+              ▲ {Math.round(top.ele)} m
+            </span>
+            {route.waypoints.map((w) => (
+              <span
+                key={`${w.name}-${w.d}`}
+                className="absolute bottom-0 h-3 w-0.5 bg-haze"
+                style={{ left: `${geo.left(w.d)}%` }}
+                title={`${w.name} · ${km(w.d, 1)} km`}
+              />
+            ))}
+          </>
+        )}
+      </ProfileChart>
+      <KmAxis totalM={route.total} className="-mt-1.5" />
+      {warnings.map((w) => (
+        <Warning key={w.kind}>
+          {w.kind === "max"
+            ? `Steepest part is ${w.routeGrade.toFixed(1)}%. It will be capped at your max of ${w.limit}% for ${km(w.lengthM, 1)} km.`
+            : `Steepest descent is ${signed(w.routeGrade, 1)}%. It will be held at your min of ${signed(w.limit, 1)}% for ${km(w.lengthM, 1)} km.`}
+        </Warning>
+      ))}
+    </>
+  );
+}
+
+/** keep a centred label inside its box */
+export const clampPct = (p: number) => Math.min(Math.max(p, 6), 94);
+
+type NumericKey = Exclude<keyof Settings, "source">;
+
+const INCLINE_FIELDS: { key: NumericKey; label: string; unit: string; min: number; max: number; step: number }[] = [
+  { key: "scale", label: "Incline scale", unit: "%", min: 10, max: 200, step: 10 },
+  { key: "maxInc", label: "Max incline", unit: "%", min: 0, max: 40, step: 0.5 },
+  { key: "minInc", label: "Min incline", unit: "%", min: -3, max: 10, step: 0.5 },
+  { key: "ahead", label: "Look-ahead", unit: "m", min: 0, max: 100, step: 5 },
+];
+
+const SOURCES: { value: SourceSetting; label: string }[] = [
+  { value: "auto", label: "Auto" },
+  { value: "treadmill", label: "Treadmill" },
+  { value: "watch", label: "Watch" },
+];
+
+function InclineSettings({ s, onChange }: { s: Snapshot; onChange: (p: Partial<Settings>) => void }) {
+  const st = s.settings;
+  return (
+    <div className="flex flex-col gap-4 rounded-3xl bg-panel p-5.5">
+      <p className="text-[17px] font-bold">Incline settings</p>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {INCLINE_FIELDS.map(({ key, label, unit, ...range }) => (
+          <label key={key} className="flex flex-col gap-1.5 text-[13px] font-medium text-mist">
+            {label}
+            <span className="flex h-13 items-center gap-1.5 rounded-[14px] bg-raised px-3.5 text-white focus-within:outline-3 focus-within:outline-lime">
+              <input
+                type="number"
+                inputMode="decimal"
+                value={st[key]}
+                {...range}
+                onChange={(e) => onChange({ [key]: e.target.value })}
+                className="w-full min-w-0 border-0 bg-transparent text-[22px] font-extrabold text-white outline-none"
+              />
+              {unit}
+            </span>
+          </label>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <span id="source-label" className="text-sm font-bold">
+          Position from
+        </span>
+        <div role="group" aria-labelledby="source-label" className="inline-flex rounded-full bg-raised p-1">
+          {SOURCES.map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              aria-pressed={st.source === o.value}
+              onClick={() => onChange({ source: o.value })}
+              className={`h-10 cursor-pointer rounded-full px-4.5 text-sm font-bold ${
+                st.source === o.value ? "bg-lime text-night" : "text-white hover:bg-panel"
+              }`}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+        <span className="text-sm text-mist">{st.source === "auto" ? `Using ${s.activeSource}` : ""}</span>
+      </div>
+      <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-mist">
+        <InlineNumber
+          label="Watch calibration"
+          unit="%"
+          value={st.watchCal}
+          min={50}
+          max={150}
+          step={1}
+          onChange={(v) => onChange({ watchCal: v })}
+        />
+        <InlineNumber
+          label="Max heart rate"
+          unit="bpm"
+          value={st.maxHr}
+          min={120}
+          max={230}
+          step={1}
+          onChange={(v) => onChange({ maxHr: v })}
+        />
+      </div>
+    </div>
+  );
+}
+
+function InlineNumber(p: {
+  label: string;
+  unit: string;
+  value: string;
+  min: number;
+  max: number;
+  step: number;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <label className="inline-flex items-center gap-2">
+      {p.label}
+      <input
+        type="number"
+        inputMode="numeric"
+        value={p.value}
+        min={p.min}
+        max={p.max}
+        step={p.step}
+        onChange={(e) => p.onChange(e.target.value)}
+        className="h-9 w-16 rounded-xl border-0 bg-raised px-2.5 text-center font-bold text-white"
+      />
+      {p.unit}
+    </label>
+  );
+}

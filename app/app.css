@@ -1,59 +1,48 @@
 @import "tailwindcss";
 
+/* "Night stage": deep navy panels, lime for you and go, flame for climbs, pink for heart. */
 @theme {
-  --font-sans: "Fredoka", "Comic Sans MS", system-ui, sans-serif;
+  --font-sans: "Outfit", system-ui, sans-serif;
 
-  --color-ink: #2b2140;
-  --color-cream: #fff4dc;
-  --color-dots: #f3dfb4;
-  --color-sky: #8fd3ff;
-  --color-grass: #6ccf5a;
-  --color-sun: #ffd23f;
-  --color-coral: #ff6b6b;
-  --color-teal: #3ec5b5;
-  --color-grape: #9b7bff;
-  --color-bubblegum: #ff9ecf;
-  --color-ice: #e9f8ff;
+  --color-night: #0f1433; /* page */
+  --color-deep: #161b45; /* route stage */
+  --color-hero: #1a1f4d; /* setup hero */
+  --color-panel: #1b2150; /* cards */
+  --color-raised: #262c66; /* inputs, inner cards */
+  --color-line: #2e3570;
+  --color-track: #3b3f8f; /* empty bars, outlines */
+  --color-hill: #20265a;
+  --color-dusk: #2a2460;
 
-  /* tile pastels */
-  --color-butter: #ffe58a;
-  --color-mint: #b8f0e8;
-  --color-blush: #ffc6c6;
-  --color-lilac: #d8ccff;
-  --color-pistachio: #c9f2b8;
-  --color-peach: #ffd9a8;
+  --color-lime: #c6f432;
+  --color-lime-hi: #e2ff8a;
+  --color-flame: #ff8a3d;
+  --color-pink: #ff6fa8;
+  --color-moon: #ffe7a3;
+  --color-sunrise: #ffb36b;
 
-  /* chunky offset "sticker" shadows */
-  --shadow-pop-sm: 2px 2px 0 var(--color-ink);
-  --shadow-pop: 3px 3px 0 var(--color-ink);
-  --shadow-pop-md: 4px 4px 0 var(--color-ink);
-  --shadow-pop-lg: 5px 5px 0 var(--color-ink);
-  --shadow-pop-hover: 5px 6px 0 var(--color-ink);
-  --shadow-pop-pressed: 1px 1px 0 var(--color-ink);
-
-  --animate-bounce-run: bounce-run 1s ease-in-out infinite;
-  --animate-wiggle: wiggle 2s ease-in-out infinite;
-
-  @keyframes bounce-run {
-    50% {
-      transform: translateY(-5px) rotate(-6deg);
-    }
-  }
-  @keyframes wiggle {
-    0%,
-    100% {
-      transform: rotate(-1.5deg);
-    }
-    50% {
-      transform: rotate(1.5deg);
-    }
-  }
+  --color-mist: #a9b0d9; /* secondary text */
+  --color-haze: #c9cdeb; /* body text on panels */
+  --color-peri: #8d93e0; /* axis and to-go lines */
+  --color-warn-bg: #3a2a3a;
+  --color-warn: #ffc9a6;
 }
 
 @layer base {
   body {
-    @apply bg-cream font-sans leading-[normal] text-ink;
-    background-image: radial-gradient(var(--color-dots) 2px, transparent 2.5px);
-    background-size: 22px 22px;
+    @apply bg-night font-sans text-white;
+    font-variant-numeric: tabular-nums;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-lime);
+    outline-offset: 2px;
+  }
+  input[type="number"] {
+    -moz-appearance: textfield;
+  }
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
   }
 }
