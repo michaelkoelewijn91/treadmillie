@@ -31,6 +31,9 @@ const STEP = 10; // resample every 10 m
 const SMOOTH = 3; // ±3 samples = ±30 m – GPS elevation is noisy
 const GRADE_WINDOW = 2; // grade over a 40 m window
 const WAYPOINT_MAX_OFFSET = 300; // ignore waypoints further than this from the track
+const JUMP_MIN = 2; // m – a rise or drop at least this big…
+const JUMP_GRADE = 1; // …that is steeper than 100% between two points is a data glitch
+const JUMP_SPREAD = 200; // m – spread such a jump over this much of the route
 
 export function parseGpx(text: string, fileName: string): GpxRoute {
   const xml = new DOMParser().parseFromString(text, "application/xml");
@@ -53,6 +56,7 @@ export function parseGpx(text: string, fileName: string): GpxRoute {
   for (let i = 1; i < raw.length; i++) dist.push(dist[i - 1] + haversine(raw[i - 1], raw[i]));
   const total = dist[dist.length - 1];
   if (total < 50) throw new Error("route too short");
+  spreadJumps(raw, dist);
 
   // resample (linear interpolation)
   const ele: number[] = [];
@@ -122,6 +126,33 @@ export function parseGpx(text: string, fileName: string): GpxRoute {
     descent,
     maxGrade: Math.max(...grade),
   };
+}
+
+/**
+ * Course files (Garmin Connect ones in particular) often have elevation
+ * steps: two points less than a metre apart that differ by 10–20 m, where
+ * map segments were joined. Kept as they are, each one turns into a 50%+
+ * spike after smoothing. The height is usually real, it's just bunched up in
+ * one spot, so take each step out and add it back as an even ramp over
+ * `JUMP_SPREAD` metres around it. Changes `raw[].ele` in place.
+ */
+function spreadJumps(raw: Point[], dist: number[]): void {
+  const jumps: { at: number; dz: number }[] = [];
+  const base = [raw[0].ele];
+  for (let i = 1; i < raw.length; i++) {
+    let dz = raw[i].ele - raw[i - 1].ele;
+    if (Math.abs(dz) >= JUMP_MIN && Math.abs(dz) > (dist[i] - dist[i - 1]) * JUMP_GRADE) {
+      jumps.push({ at: (dist[i] + dist[i - 1]) / 2, dz });
+      dz = 0;
+    }
+    base.push(base[i - 1] + dz);
+  }
+  if (!jumps.length) return;
+  raw.forEach((p, i) => {
+    let e = base[i];
+    for (const j of jumps) e += j.dz * Math.min(Math.max((dist[i] - j.at) / JUMP_SPREAD + 0.5, 0), 1);
+    p.ele = e;
+  });
 }
 
 /** Text of a direct child element (not a nested one), trimmed. */
