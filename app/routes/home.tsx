@@ -27,13 +27,11 @@ export default function Home() {
         watchConnected={s.watchConnected}
         canFollow={!!s.route && (s.treadmillCanControl || s.watchConnected)}
         following={s.following}
-        hasCsv={s.hasCsv}
         onConnect={runner.connectTreadmill}
         onDisconnect={runner.disconnectTreadmill}
         onToggleWatch={runner.toggleWatch}
         onGpx={runner.loadGpx}
         onToggleRoute={runner.toggleRoute}
-        onCsv={runner.downloadCsv}
       />
       <Bubble>{s.status}</Bubble>
       <Bubble className="bg-ice">{s.routeInfo}</Bubble>

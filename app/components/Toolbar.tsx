@@ -5,13 +5,11 @@ interface ToolbarProps {
   watchConnected: boolean;
   canFollow: boolean;
   following: boolean;
-  hasCsv: boolean;
   onConnect: () => void;
   onDisconnect: () => void;
   onToggleWatch: () => void;
   onGpx: (file: File) => void;
   onToggleRoute: () => void;
-  onCsv: () => void;
 }
 
 export function Toolbar(p: ToolbarProps) {
@@ -31,9 +29,6 @@ export function Toolbar(p: ToolbarProps) {
       </FileButton>
       <Button color={p.following ? "coral" : "grass"} disabled={!p.canFollow} onClick={p.onToggleRoute}>
         {p.following ? "✋ Stop route" : "⛰️ Start route"}
-      </Button>
-      <Button color="white" disabled={!p.hasCsv} onClick={p.onCsv}>
-        💾 CSV
       </Button>
     </div>
   );
