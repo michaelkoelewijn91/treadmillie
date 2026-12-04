@@ -61,3 +61,16 @@ export const clearSpot = () => set(SPOT_KEY, null);
 
 export const loadStoredSettings = <T>() => get<Partial<T>>(SETTINGS_KEY);
 export const storeSettings = (s: unknown) => set(SETTINGS_KEY, s);
+
+/** The route builder's last start point, map zoom and choices. */
+export interface StoredBuilder {
+  lat: number;
+  lon: number;
+  zoom: number;
+  place?: string;
+  distanceKm: string;
+  surface: "trails" | "roads";
+}
+const BUILDER_KEY = "trailrunner:builder";
+export const loadBuilder = () => get<StoredBuilder>(BUILDER_KEY);
+export const storeBuilder = (b: StoredBuilder) => set(BUILDER_KEY, b);

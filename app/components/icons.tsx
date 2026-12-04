@@ -114,3 +114,40 @@ export function PlayIcon({ size = 14 }: { size?: number }) {
     </svg>
   );
 }
+
+export const DownloadIcon = (p: IconProps) => (
+  <Stroke strokeWidth={2.4} {...p}>
+    <path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7" />
+    <path d="M8 10l4 4 4-4" />
+    <path d="M12 2v12" />
+  </Stroke>
+);
+
+export const ArrowLeftIcon = (p: IconProps) => (
+  <Stroke strokeWidth={2.4} {...p}>
+    <path d="M19 12H5M11 6l-6 6 6 6" />
+  </Stroke>
+);
+
+export const LocateIcon = (p: IconProps) => (
+  <Stroke {...p}>
+    <circle cx="12" cy="12" r="7" />
+    <circle cx="12" cy="12" r="2.5" fill="currentColor" />
+    <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+  </Stroke>
+);
+
+export const ShuffleIcon = (p: IconProps) => (
+  <Stroke {...p}>
+    <path d="M3 7h4c4 0 6 10 10 10h4M17 13l4 4-4 4" />
+    <path d="M3 17h4c1.6 0 2.8-1.6 3.8-3.5M13.2 9.5C14.2 7.6 15.4 7 17 7h4M17 3l4 4-4 4" />
+  </Stroke>
+);
+
+export const RouteIcon = (p: IconProps) => (
+  <Stroke {...p}>
+    <circle cx="6" cy="19" r="2.5" />
+    <circle cx="18" cy="5" r="2.5" />
+    <path d="M8.5 19H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.5" />
+  </Stroke>
+);

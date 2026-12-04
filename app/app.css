@@ -46,3 +46,41 @@
     margin: 0;
   }
 }
+
+/* Route builder map (Leaflet): dark controls that match the panels. */
+.trail-map.leaflet-container {
+  background: var(--color-deep);
+  font-family: var(--font-sans);
+  cursor: crosshair;
+}
+.leaflet-dragging .trail-map.leaflet-container,
+.trail-map.leaflet-container.leaflet-drag-target {
+  cursor: grabbing;
+}
+.trail-map.leaflet-container .leaflet-bar {
+  border: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: none;
+}
+.trail-map.leaflet-container .leaflet-bar a {
+  width: 40px;
+  height: 40px;
+  line-height: 40px;
+  background: var(--color-panel);
+  color: white;
+  border-bottom-color: var(--color-line);
+}
+.trail-map.leaflet-container .leaflet-bar a:hover {
+  background: var(--color-raised);
+}
+.trail-map.leaflet-container .leaflet-control-attribution {
+  margin: 0 20px 12px 0;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: rgb(15 20 51 / 0.8);
+  color: var(--color-mist);
+}
+.trail-map.leaflet-container .leaflet-control-attribution a {
+  color: var(--color-haze);
+}

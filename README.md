@@ -45,6 +45,23 @@ To use your own domain, add it under the Worker's **Settings → Domains & Route
 
 Keep browser-only code (Web Bluetooth, `localStorage`, anything in `app/`) out of `worker/`: it runs on the Workers runtime, not in the browser.
 
+## Route builder
+
+`/builder` makes a loop to run: click a start on the map (or search a place, or use your location), pick a distance and Trails or Roads, and it finds a round trip on real paths with elevation. Download it as GPX, or press **Run this route** to load it into the setup.
+
+- **Map:** [Leaflet](https://leafletjs.com) with CARTO's free Dark Matter tiles (OpenStreetMap data, no key).
+- **Place search:** OpenStreetMap's [Nominatim](https://nominatim.org) (no key, one request per search).
+- **Routing and elevation:** [openrouteservice](https://openrouteservice.org) round trips (`foot-hiking` for trails, `foot-walking` for roads) with `elevation: true`. The Worker calls it from `POST /api/route` (`worker/route.ts`), so the key never reaches the browser. Round trips are approximate, so the Worker asks up to three times, scaling the length each time, and keeps the closest.
+
+openrouteservice needs a free API key: sign up at [openrouteservice.org](https://openrouteservice.org/dev/#/signup), create a token, then
+
+```bash
+pnpm exec wrangler secret put ORS_API_KEY        # for the deployed Worker
+echo 'ORS_API_KEY=<your key>' >> .dev.vars        # for pnpm preview (git-ignored)
+```
+
+`pnpm dev` runs only the Vite app, without the Worker, so test the builder with `pnpm preview`.
+
 ## What it does
 
 1. **Setup**: load a GPX file, link the treadmill and (optionally) a Garmin watch, and tune the incline settings. The route card shows the profile, aid stations (GPX waypoints on the track) and a warning when parts of the route will be capped at your min/max incline. The last route and your settings are remembered.
@@ -64,12 +81,16 @@ app/
     route-analysis.ts Steep sections ahead, climbs, capped stretches, estimates
     trail-runner.ts   The app's behaviour and run session as a framework-free store
     storage.ts        localStorage: last route, settings, saved spot
+    gpx-write.ts      GPX text from [lat, lon, ele] points
+    route-builder.ts  /api/route client, place search, GPX download
     format.ts, bluetooth.ts
   hooks/useTrailRunner.ts   useSyncExternalStore binding + 1 s loop
   components/         SetupView, RunView, SummaryView, ProfileChart (SVG), scenes, ui, icons
   routes/home.tsx     Picks the screen from the run session
+  routes/builder.tsx  Route builder (BuilderView + RouteMap)
   app.css             Tailwind theme: the "night stage" palette
 worker/index.ts       Cloudflare Worker: handles /api/* only, the SPA is static assets
+worker/route.ts       /api/route: openrouteservice round trip with elevation
 wrangler.jsonc        Cloudflare Workers config
 ```
 
