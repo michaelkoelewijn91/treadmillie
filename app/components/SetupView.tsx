@@ -302,14 +302,14 @@ const INCLINE_FIELDS: {
     help: () => "Makes the route's hills gentler or steeper. At 50%, a 10% climb becomes 5%.",
   },
   {
-    key: "maxInc",
-    label: "Max incline",
-    unit: "%",
+    key: "ahead",
+    label: "Look-ahead",
+    unit: "m",
     min: 0,
-    max: 40,
-    step: 0.5,
-    help: (s) =>
-      `The treadmill never goes steeper than this; steeper parts are capped. Your treadmill goes up to ${s.incRange.max}%.`,
+    max: 100,
+    step: 5,
+    help: () =>
+      "Sets the incline for the route this far ahead of you, so the slow incline motor is ready when the hill starts.",
   },
   {
     key: "minInc",
@@ -322,14 +322,14 @@ const INCLINE_FIELDS: {
       `The lowest it goes on descents; steeper downhills are held here. Your treadmill goes down to ${signed(s.incRange.min, 0)}%.`,
   },
   {
-    key: "ahead",
-    label: "Look-ahead",
-    unit: "m",
+    key: "maxInc",
+    label: "Max incline",
+    unit: "%",
     min: 0,
-    max: 100,
-    step: 5,
-    help: () =>
-      "Sets the incline for the route this far ahead of you, so the slow incline motor is ready when the hill starts.",
+    max: 40,
+    step: 0.5,
+    help: (s) =>
+      `The treadmill never goes steeper than this; steeper parts are capped. Your treadmill goes up to ${s.incRange.max}%.`,
   },
 ];
 
