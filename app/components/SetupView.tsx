@@ -277,8 +277,8 @@ function MiniProfile({ s }: { s: Snapshot }) {
       {warnings.map((w) => (
         <Warning key={w.kind}>
           {w.kind === "max"
-            ? `Steepest part is ${w.routeGrade.toFixed(1)}%. It will be capped at your max of ${w.limit}% for ${km(w.lengthM, 1)} km.`
-            : `Steepest descent is ${signed(w.routeGrade, 1)}%. It will be held at your min of ${signed(w.limit, 1)}% for ${km(w.lengthM, 1)} km.`}
+            ? `Steepest part is ${w.routeGrade.toFixed(1)}%. It will be capped at your max of ${w.limit}% for ${km(w.lengthM, 1)} km in total.`
+            : `Steepest descent is ${signed(w.routeGrade, 1)}%. It will be held at your min of ${signed(w.limit, 1)}% for ${km(w.lengthM, 1)} km in total.`}
         </Warning>
       ))}
     </>
