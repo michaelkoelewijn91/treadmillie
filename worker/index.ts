@@ -39,7 +39,8 @@ export default {
       } catch (err) {
         if (err instanceof RouteError) return Response.json({ error: err.message }, { status: err.status });
         console.error(err);
-        return Response.json({ error: "Couldn't make a route. Try again in a moment." }, { status: 502 });
+        const detail = err instanceof Error ? err.message : String(err);
+        return Response.json({ error: `Couldn't make a route (${detail}). Try again in a moment.` }, { status: 502 });
       }
     }
 

@@ -2,13 +2,13 @@ import "leaflet/dist/leaflet.css";
 import type { LatLngTuple, Map as LeafletMap, CircleMarker, Polyline } from "leaflet";
 import { useEffect, useRef } from "react";
 
-// Leaflet with free CARTO "Dark Matter" tiles (OpenStreetMap data, no key),
-// which sit well on the night-stage palette. Leaflet touches `window` when it
-// loads, so it is imported inside the effect: never during pre-rendering.
+// Leaflet with the free OpenStreetMap tiles (no key). They are light, so the
+// tile pane gets a CSS filter (app.css) that turns them into a night map.
+// Leaflet touches `window` when it loads, so it is imported inside the
+// effect: never during pre-rendering.
 
-const TILES = "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
-const ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
+const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
 const LIME = "#c6f432";
 const NIGHT = "#0f1433";
@@ -49,7 +49,7 @@ export function RouteMap({ view, start, points, onPick, onMove, className = "" }
       L.current = leaflet;
       const m = leaflet.map(box.current, { zoomControl: true, attributionControl: true });
       m.setView([view.lat, view.lon], view.zoom);
-      leaflet.tileLayer(TILES, { attribution: ATTRIBUTION, maxZoom: 19, subdomains: "abcd" }).addTo(m);
+      leaflet.tileLayer(TILES, { attribution: ATTRIBUTION, maxZoom: 19 }).addTo(m);
       m.on("click", (e) => handlers.current.onPick(e.latlng.lat, e.latlng.lng));
       m.on("moveend", () => {
         const c = m.getCenter();

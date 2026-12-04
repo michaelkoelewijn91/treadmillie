@@ -64,7 +64,6 @@ async function orsRoundTrip(req: RouteRequest, lengthM: number, key: string): Pr
     headers: {
       Authorization: key,
       "Content-Type": "application/json",
-      Accept: "application/geo+json, application/json",
     },
     body: JSON.stringify({
       coordinates: [[req.lon, req.lat]],
@@ -98,7 +97,8 @@ async function orsRoundTrip(req: RouteRequest, lengthM: number, key: string): Pr
           : (msg ?? "The routing service couldn't make a loop here."),
         422,
       );
-    throw new Error(`ORS ${res.status}: ${msg ?? "no message"}`);
+    console.error("openrouteservice", res.status, JSON.stringify(data)?.slice(0, 500));
+    throw new RouteError(`The routing service failed (${res.status}${msg ? `: ${msg}` : ""}).`, 502);
   }
 
   const f = data?.features?.[0];
