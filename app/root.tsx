@@ -6,7 +6,7 @@ import "./app.css";
 export const links: Route.LinksFunction = () => [
   { rel: "preconnect", href: "https://fonts.googleapis.com" },
   { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-  { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" },
+  { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" },
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -45,11 +45,11 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   }
 
   return (
-    <main className="mx-auto max-w-[900px] p-4.5">
-      <h1 className="text-3xl font-bold">{message}</h1>
+    <main className="mx-auto max-w-[900px] p-8">
+      <h1 className="text-3xl font-extrabold">{message}</h1>
       <p>{details}</p>
       {stack && (
-        <pre className="w-full overflow-x-auto p-4">
+        <pre className="w-full overflow-x-auto rounded-2xl bg-panel p-4">
           <code>{stack}</code>
         </pre>
       )}

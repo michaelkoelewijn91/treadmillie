@@ -1,7 +1,17 @@
 import { NO_BLUETOOTH_MSG, errorMessage, getBluetooth } from "./bluetooth";
 import { num } from "./format";
 import type { InclineRange, TreadmillData } from "./ftms";
-import { describeRoute, gradeAt, parseGpx, type GpxRoute } from "./gpx";
+import { gradeAt, parseGpx, type GpxRoute } from "./gpx";
+import { ascentBetween } from "./route-analysis";
+import {
+  clearSpot,
+  loadSpot,
+  loadStoredRoute,
+  loadStoredSettings,
+  storeRoute,
+  storeSettings,
+  storeSpot,
+} from "./storage";
 import { Treadmill } from "./treadmill";
 import { Watch, type WatchData } from "./watch";
 
@@ -16,6 +26,7 @@ export interface Settings {
   maxInc: string;
   minInc: string;
   ahead: string;
+  maxHr: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -25,11 +36,40 @@ export const DEFAULT_SETTINGS: Settings = {
   maxInc: "40",
   minInc: "-3",
   ahead: "15",
+  maxHr: "190",
 };
+
+/** One point of the run, taken every second while running. */
+export interface Sample {
+  /** metres along the route */
+  d: number;
+  /** active seconds since the start */
+  t: number;
+  hr?: number;
+}
+
+export type SessionState = "running" | "paused" | "finished" | "stopped";
+
+export interface Session {
+  state: SessionState;
+  /** where on the route this run started (above 0 when resuming) */
+  startDist: number;
+  /** active (not paused) seconds */
+  elapsedS: number;
+  samples: Sample[];
+  /** metres climbed on the route during this run */
+  climbedM: number;
+  /** kcal burnt this run, if the treadmill reports energy */
+  kcal: number | null;
+  hrAvg: number | null;
+  hrMax: number | null;
+  /** metres each device counted during this run, to compare sources */
+  treadmillM: number | undefined;
+  watchM: number | undefined;
+}
 
 export interface Snapshot {
   status: string;
-  routeInfo: string;
   log: string;
   settings: Settings;
 
@@ -43,11 +83,23 @@ export interface Snapshot {
 
   activeSource: Source;
   route: GpxRoute | null;
+  routeError: string | null;
   following: boolean;
   /** metres covered on the route */
   routeDist: number;
   targetIncline: number | null;
   currentGrade: number | null;
+  /** false while the incline is set by hand */
+  inclineAuto: boolean;
+
+  /** live speed from the position source, km/h */
+  speedKmh: number | undefined;
+  /** live heart rate from the treadmill or the watch */
+  heartRate: number | undefined;
+
+  session: Session | null;
+  /** where the last unfinished run on this route stopped, in metres */
+  savedSpot: number | null;
 }
 
 interface Tracker {
@@ -62,21 +114,27 @@ const freshTrackers = (): Record<Source, Tracker> => ({
 const MIN_SEND_INTERVAL_MS = 3000; // don't spam the incline motor
 const MIN_INCLINE_CHANGE = 0.5;
 
+const delta = (now: number | undefined, start: number | undefined) =>
+  now === undefined ? undefined : Math.max(0, now - (start ?? 0));
+
+export const routeKey = (r: GpxRoute) => `${r.name}|${Math.round(r.total)}`;
+
 /**
  * All of the app's behaviour, framework-free: Bluetooth devices, route
- * following and incline control. React subscribes via useSyncExternalStore.
- * Nothing here touches browser APIs until a method is called from the client.
+ * following, incline control and the run session. React subscribes via
+ * useSyncExternalStore. Nothing here touches browser APIs until a method is
+ * called from the client.
  */
 export class TrailRunner {
   private treadmill: Treadmill;
   private watchDev: Watch;
 
   private settings: Settings = { ...DEFAULT_SETTINGS };
-  private status = "Not connected";
-  private routeInfo = "No route loaded";
+  private status = "";
   private logText = "";
 
   private route: GpxRoute | null = null;
+  private routeError: string | null = null;
   private following = false;
   private routeDist = 0;
   private trackers = freshTrackers();
@@ -85,10 +143,29 @@ export class TrailRunner {
   private lastSentAt = 0;
   private targetIncline: number | null = null;
   private currentGrade: number | null = null;
+  private inclineAuto = true;
+  private manualIncline: number | null = null;
+
+  // run session
+  private session: {
+    state: SessionState;
+    startDist: number;
+    activeMs: number;
+    resumedAt: number | null;
+    samples: Sample[];
+    kcalStart: number | null;
+    treadmillStart: number | undefined;
+    watchStart: number | undefined;
+    hrSum: number;
+    hrN: number;
+    hrMax: number;
+  } | null = null;
+  private savedSpot: number | null = null;
 
   private listeners = new Set<() => void>();
   private snapshot: Snapshot;
   private timer: ReturnType<typeof setInterval> | null = null;
+  private restored = false;
 
   constructor() {
     this.treadmill = new Treadmill({
@@ -98,7 +175,7 @@ export class TrailRunner {
       },
       onDisconnect: () => {
         this.status = "Treadmill disconnected";
-        if (this.activeSource() === "treadmill" && this.following) this.stopRoute();
+        if (this.activeSource() === "treadmill" && this.following) this.pauseRun(false, "Treadmill disconnected. Run paused.");
         this.emit();
       },
       onStatus: this.setStatus,
@@ -113,7 +190,7 @@ export class TrailRunner {
         this.status =
           "Watch disconnected" +
           (this.settings.source === "auto" && this.treadmill.connected ? " – using treadmill distance" : "");
-        if (this.activeSource() === "watch" && this.following) this.stopRoute();
+        if (this.activeSource() === "watch" && this.following) this.pauseRun(false, "Watch disconnected. Run paused.");
         this.emit();
       },
       onStatus: this.setStatus,
@@ -136,28 +213,63 @@ export class TrailRunner {
   }
 
   private buildSnapshot(): Snapshot {
+    const src = this.activeSource();
+    const watch = this.watchDev.data;
+    const tm = this.treadmill.data;
     return {
       status: this.status,
-      routeInfo: this.routeInfo,
       log: this.logText,
       settings: this.settings,
       treadmillConnected: this.treadmill.connected,
       treadmillCanControl: this.treadmill.canControl,
-      treadmill: this.treadmill.data,
+      treadmill: tm,
       incRange: this.treadmill.incRange,
       watchConnected: this.watchDev.connected,
-      watch: this.watchDev.data,
-      activeSource: this.activeSource(),
+      watch,
+      activeSource: src,
       route: this.route,
+      routeError: this.routeError,
       following: this.following,
       routeDist: this.routeDist,
       targetIncline: this.targetIncline,
       currentGrade: this.currentGrade,
+      inclineAuto: this.inclineAuto,
+      speedKmh:
+        src === "watch" && watch.speedKmh !== undefined ? watch.speedKmh * this.watchCal() : tm.speedKmh,
+      heartRate: this.heartRate(),
+      session: this.sessionView(),
+      savedSpot: this.savedSpot,
     };
   }
 
-  /** Start the once-a-second incline loop. Call from an effect (client only). */
+  private sessionView(): Session | null {
+    const s = this.session;
+    if (!s) return null;
+    const kcalNow = this.treadmill.data.kcal;
+    return {
+      state: s.state,
+      startDist: s.startDist,
+      elapsedS: Math.floor(this.activeMs() / 1000),
+      samples: s.samples,
+      climbedM: this.route ? ascentBetween(this.route, s.startDist, this.routeDist) : 0,
+      kcal: s.kcalStart !== null && kcalNow !== undefined ? Math.max(0, kcalNow - s.kcalStart) : null,
+      hrAvg: s.hrN ? Math.round(s.hrSum / s.hrN) : null,
+      hrMax: s.hrN ? s.hrMax : null,
+      treadmillM: delta(this.treadmill.connected ? this.treadmill.data.distanceM : undefined, s.treadmillStart),
+      watchM: delta(this.watchDev.connected ? this.watchDev.data.totalM : undefined, s.watchStart),
+    };
+  }
+
+  /** Start the once-a-second loop and restore the last route. Call from an effect (client only). */
   start() {
+    if (!this.restored) {
+      this.restored = true;
+      const saved = loadStoredSettings<Settings>();
+      if (saved) this.settings = { ...this.settings, ...saved };
+      const r = loadStoredRoute();
+      if (r) this.useGpx(r.text, r.fileName, false);
+      this.emit();
+    }
     if (!this.timer) this.timer = setInterval(() => void this.tick(), 1000);
   }
   stop() {
@@ -176,10 +288,29 @@ export class TrailRunner {
   };
   private watchCal = () => num(this.settings.watchCal, 100) / 100;
 
+  private heartRate() {
+    return this.treadmill.data.heartRate || this.watchDev.data.heartRate || undefined;
+  }
+
+  private activeMs() {
+    const s = this.session;
+    if (!s) return 0;
+    return s.activeMs + (s.resumedAt !== null ? Date.now() - s.resumedAt : 0);
+  }
+
   /** which device decides your position on the route */
   private activeSource(): Source {
     const v = this.settings.source;
     return v === "auto" ? (this.watchDev.connected ? "watch" : "treadmill") : v;
+  }
+
+  private inclineLimits() {
+    const range = this.treadmill.incRange;
+    return {
+      range,
+      maxI: Math.min(Number(this.settings.maxInc), range.max),
+      minI: Math.max(Number(this.settings.minInc), range.min),
+    };
   }
 
   // ---------- actions ----------
@@ -204,7 +335,7 @@ export class TrailRunner {
     if (!bt) return this.setStatus(NO_BLUETOOTH_MSG);
     try {
       await this.watchDev.connect(bt);
-      this.status = "⌚ " + (this.watchDev.name || "Watch") + " connected";
+      this.status = (this.watchDev.name || "Watch") + " connected";
     } catch (err) {
       this.status = "Watch error: " + errorMessage(err);
     }
@@ -213,6 +344,7 @@ export class TrailRunner {
 
   updateSettings = (patch: Partial<Settings>) => {
     this.settings = { ...this.settings, ...patch };
+    storeSettings(this.settings);
     // switching source mid-run: the new source continues from the current position
     if (patch.source !== undefined) {
       this.trackers = freshTrackers();
@@ -222,19 +354,34 @@ export class TrailRunner {
   };
 
   loadGpx = async (file: File) => {
+    let text: string;
     try {
-      this.route = parseGpx(await file.text(), file.name);
-      this.routeInfo = describeRoute(this.route);
-      this.routeDist = 0;
+      text = await file.text();
     } catch (err) {
-      this.routeInfo = "GPX error: " + errorMessage(err);
-      this.route = null;
+      this.routeError = "GPX error: " + errorMessage(err);
+      return this.emit();
     }
+    this.useGpx(text, file.name, true);
     this.emit();
   };
 
-  toggleRoute = async () => {
-    if (this.following) return this.stopRoute();
+  private useGpx(text: string, fileName: string, store: boolean) {
+    try {
+      this.route = parseGpx(text, fileName);
+      this.routeError = null;
+      this.routeDist = 0;
+      this.savedSpot = loadSpot(routeKey(this.route));
+      if (store) storeRoute({ fileName, text });
+    } catch (err) {
+      this.routeError = "GPX error: " + errorMessage(err);
+      this.route = null;
+      this.savedSpot = null;
+    }
+  }
+
+  /** Start following the route, from the start or from `fromM` metres in. */
+  startRun = async (fromM = 0) => {
+    if (!this.route) return;
     const src = this.activeSource();
     if (src === "watch" && !this.watchDev.connected)
       return this.setStatus('Connect your watch first, or set "Position from" to Treadmill.');
@@ -243,25 +390,122 @@ export class TrailRunner {
     if (this.treadmill.canControl && !(await this.treadmill.requestControl()))
       return this.setStatus("Treadmill refused control. Is another app connected?");
     this.following = true;
-    this.routeDist = 0;
+    this.routeDist = Math.min(Math.max(fromM, 0), this.route.total - 1);
     this.lastSentIncline = null;
     this.lastSentAt = 0;
+    this.inclineAuto = true;
+    this.manualIncline = null;
     this.trackers = freshTrackers();
+    this.session = {
+      state: "running",
+      startDist: this.routeDist,
+      activeMs: 0,
+      resumedAt: Date.now(),
+      samples: [],
+      kcalStart: this.treadmill.data.kcal ?? null,
+      treadmillStart: this.treadmill.data.distanceM,
+      watchStart: this.watchDev.data.totalM,
+      hrSum: 0,
+      hrN: 0,
+      hrMax: 0,
+    };
     this.setStatus("Following route – start the belt and run!");
   };
 
-  // ---------- route following ----------
-  private stopRoute() {
+  /** Pause or resume a running session. */
+  togglePause = async () => {
+    const s = this.session;
+    if (!s) return;
+    if (s.state === "running") return this.pauseRun(true, "Paused");
+    if (s.state !== "paused") return;
+    const src = this.activeSource();
+    if (src === "watch" && !this.watchDev.connected) return this.setStatus("Reconnect your watch to resume.");
+    if (src === "treadmill" && !this.treadmill.connected) return this.setStatus("Reconnect the treadmill to resume.");
+    s.state = "running";
+    s.resumedAt = Date.now();
+    this.following = true;
+    this.trackers = freshTrackers(); // continue from the current spot
+    this.lastSentIncline = null;
+    this.status = "Following route";
+    this.emit();
+    if (this.treadmill.canControl) {
+      try {
+        await this.treadmill.resume();
+      } catch (e) {
+        this.log("Resume error: " + errorMessage(e));
+      }
+    }
+  };
+
+  private pauseRun(sendToBelt: boolean, msg: string) {
+    const s = this.session;
+    if (!s || s.state !== "running") return;
+    s.activeMs = this.activeMs();
+    s.resumedAt = null;
+    s.state = "paused";
     this.following = false;
-    this.targetIncline = null;
-    this.setStatus("Route stopped");
+    this.status = msg;
+    this.emit();
+    if (sendToBelt && this.treadmill.canControl)
+      this.treadmill.pause().catch((e) => this.log("Pause error: " + errorMessage(e)));
   }
 
+  /** End the run before the finish. The spot is saved so it can be resumed later. */
+  endRun = () => {
+    const s = this.session;
+    if (!s || !this.route || (s.state !== "running" && s.state !== "paused")) return;
+    s.activeMs = this.activeMs();
+    s.resumedAt = null;
+    s.state = "stopped";
+    this.following = false;
+    this.targetIncline = null;
+    this.savedSpot = this.routeDist;
+    storeSpot(routeKey(this.route), this.routeDist);
+    this.setStatus("Run ended");
+  };
+
+  /** Leave the summary and go back to planning. */
+  closeSummary = () => {
+    this.session = null;
+    this.routeDist = 0;
+    this.status = "";
+    this.emit();
+  };
+
+  /** Nudge the incline by hand; route following pauses until auto is back on. */
+  nudgeIncline = (delta: number) => {
+    const { range, minI, maxI } = this.inclineLimits();
+    const base = this.manualIncline ?? this.targetIncline ?? this.treadmill.data.inclinePct ?? 0;
+    let t = Math.min(Math.max(base + delta, minI), maxI);
+    t = Math.round(t / range.step) * range.step;
+    this.inclineAuto = false;
+    this.manualIncline = t;
+    this.targetIncline = t;
+    this.lastSentAt = 0; // send now
+    this.emit();
+    void this.sendIncline(t, true);
+  };
+
+  setInclineAuto = () => {
+    this.inclineAuto = true;
+    this.manualIncline = null;
+    this.lastSentIncline = null;
+    this.lastSentAt = 0;
+    this.emit();
+  };
+
+  // ---------- route following ----------
   private async finishRoute() {
-    if (!this.route) return;
+    if (!this.route || !this.session) return;
     this.following = false;
     this.routeDist = this.route.total;
-    this.setStatus("Route finished! 🎉 Incline back to 0%.");
+    this.session.activeMs = this.activeMs();
+    this.session.resumedAt = null;
+    this.session.state = "finished";
+    this.recordSample();
+    this.savedSpot = null;
+    clearSpot();
+    this.setStatus("Route finished! Incline back to 0%.");
     try {
       await this.treadmill.setIncline(Math.max(0, this.treadmill.incRange.min));
     } catch {
@@ -294,25 +538,45 @@ export class TrailRunner {
     t.lastTick = now;
   }
 
-  /** Every second: work out the target incline and send it if it changed enough. */
+  private recordSample() {
+    const s = this.session;
+    if (!s) return;
+    const hr = this.heartRate();
+    s.samples.push({ d: this.routeDist, t: Math.floor(this.activeMs() / 1000), hr });
+    if (hr) {
+      s.hrSum += hr;
+      s.hrN++;
+      s.hrMax = Math.max(s.hrMax, hr);
+    }
+  }
+
+  /** Every second while running: record a sample, work out the incline and send it if it changed enough. */
   private async tick() {
-    if (!this.following || !this.route || !this.treadmill.canControl) return;
-    const s = this.settings;
-    const range = this.treadmill.incRange;
-    const scale = num(s.scale, 100) / 100;
-    const maxI = Math.min(Number(s.maxInc), range.max);
-    const minI = Math.max(Number(s.minInc), range.min);
-    const ahead = num(s.ahead, 0);
-
+    if (!this.following || !this.route || this.session?.state !== "running") return;
+    this.recordSample();
     this.currentGrade = gradeAt(this.route, this.routeDist);
-    let t = gradeAt(this.route, this.routeDist + ahead) * scale; // look ahead: incline motors are slow
-    t = Math.min(Math.max(t, minI), maxI);
-    t = Math.round(t / range.step) * range.step;
-    this.targetIncline = t;
+    if (this.inclineAuto) {
+      const s = this.settings;
+      const { range, minI, maxI } = this.inclineLimits();
+      const scale = num(s.scale, 100) / 100;
+      const ahead = num(s.ahead, 0);
+      let t = gradeAt(this.route, this.routeDist + ahead) * scale; // look ahead: incline motors are slow
+      t = Math.min(Math.max(t, minI), maxI);
+      t = Math.round(t / range.step) * range.step;
+      this.targetIncline = t;
+      await this.sendIncline(t, false);
+    }
+    this.emit();
+  }
 
+  private async sendIncline(t: number, force: boolean) {
+    if (!this.treadmill.canControl) return;
+    const range = this.treadmill.incRange;
     const now = Date.now();
     const changed =
-      this.lastSentIncline === null || Math.abs(t - this.lastSentIncline) >= Math.max(range.step, MIN_INCLINE_CHANGE);
+      force ||
+      this.lastSentIncline === null ||
+      Math.abs(t - this.lastSentIncline) >= Math.max(range.step, MIN_INCLINE_CHANGE);
     if (changed && now - this.lastSentAt > MIN_SEND_INTERVAL_MS) {
       this.lastSentAt = now;
       try {
@@ -321,6 +585,5 @@ export class TrailRunner {
         this.log("Write error: " + errorMessage(e));
       }
     }
-    this.emit();
   }
 }

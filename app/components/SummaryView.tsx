@@ -1,0 +1,239 @@
+import { useMemo } from "react";
+import { hms, km, minSec } from "~/lib/format";
+import { ascentBetween, eleAt, findClimbs, type Climb } from "~/lib/route-analysis";
+import type { Sample, Snapshot, TrailRunner } from "~/lib/trail-runner";
+import { PlayIcon } from "./icons";
+import { KmAxis, ProfileChart } from "./ProfileChart";
+import { StoppedScene, SunriseScene } from "./scenes";
+import { anchorX } from "./RunView";
+import { btn } from "./ui";
+import { usePartOfDay } from "./usePartOfDay";
+
+const CLIMB_COLORS = ["bg-lime", "bg-flame", "bg-pink"];
+
+/** Active seconds when the run first reached `d` metres, from the samples. */
+function timeAt(samples: Sample[], d: number): number | null {
+  const x = samples.find((p) => p.d >= d);
+  return x ? x.t : null;
+}
+
+export function SummaryView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
+  const route = s.route!;
+  const session = s.session!;
+  const finished = session.state === "finished";
+  const partOfDay = usePartOfDay();
+  const pos = Math.min(s.routeDist, route.total);
+  const ranM = pos - session.startDist;
+  const climbs = useMemo(() => findClimbs(route), [route]);
+  const avgPace = ranM > 50 ? minSec(Math.round(session.elapsedS / (ranM / 1000))) : "–";
+  const leftM = route.total - pos;
+  const leftUp = ascentBetween(route, pos, route.total);
+  const ahead = climbs.filter((c) => c.endM > pos);
+  const canResume = s.treadmillCanControl || s.watchConnected;
+
+  return (
+    <div className="min-h-screen px-[clamp(16px,3vw,40px)] py-6.5">
+      <div className="mx-auto flex max-w-[1360px] flex-col gap-5">
+        <section
+          className={`relative min-h-[340px] overflow-hidden rounded-[32px] p-10 ${finished ? "bg-dusk" : "bg-deep"}`}
+        >
+          {finished ? <SunriseScene /> : <StoppedScene />}
+          <div className="relative max-w-[660px]">
+            <p className="text-base font-medium text-haze">
+              {route.name} · {finished ? "finished" : "stopped early"}
+            </p>
+            <h1 className="mt-2.5 text-[clamp(44px,6vw,68px)] leading-[0.98] font-extrabold tracking-[-0.035em]">
+              {finished ? (
+                <>
+                  You ran it to{" "}
+                  <span className="text-sunrise">{partOfDay === "morning" ? "sunrise." : "the finish."}</span>
+                </>
+              ) : (
+                <>
+                  {km(pos, 1)} km in.
+                  <br />
+                  <span className="text-lime">Still a big {partOfDay === "night" ? "night" : "run"}.</span>
+                </>
+              )}
+            </h1>
+            <p className="mt-4 text-[19px] text-[#e4e6f7]">
+              {finished
+                ? `${km(ranM)} km and ${Math.round(session.climbedM)} m of climbing, all of it on the treadmill.`
+                : `You covered ${Math.round((pos / route.total) * 100)}% of the route and ${
+                    route.ascent > 0 ? Math.round((ascentBetween(route, 0, pos) / route.ascent) * 100) : 0
+                  }% of the climbing. Your spot is saved, so you can pick it up later.`}
+            </p>
+          </div>
+        </section>
+
+        <section aria-label="Run recap" className="flex flex-col gap-3 rounded-[28px] bg-panel px-6 py-5.5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-[17px] font-bold">{finished ? "The route, and your heart" : "Where you got to"}</p>
+            <div className="flex flex-wrap gap-4 text-[13px] text-haze">
+              <Legend color="bg-lime">{finished ? "Elevation" : "Done"}</Legend>
+              {!finished && <Legend color="bg-peri">Still to run</Legend>}
+              {session.hrMax !== null && <Legend color="bg-pink">Heart rate</Legend>}
+            </div>
+          </div>
+          <ProfileChart
+            route={route}
+            posM={finished ? undefined : pos}
+            hr={session.samples}
+            look="flat"
+            fill={finished ? "var(--color-raised)" : "var(--color-hill)"}
+            doneFill="#2c3170"
+            padTop={40}
+            padBottom={10}
+            label={
+              finished
+                ? `Elevation${session.hrMax !== null ? " and heart rate" : ""} across the ${km(route.total, 1)} km route`
+                : `Elevation profile; you stopped at ${km(pos, 1)} km of ${km(route.total, 1)} km`
+            }
+            className="h-[150px]"
+          >
+            {(geo) =>
+              finished ? (
+                session.hrMax !== null && (
+                  <span className="absolute top-0 right-0 rounded-full bg-night px-2.5 py-0.5 text-xs font-semibold text-pink">
+                    Max {session.hrMax} bpm
+                  </span>
+                )
+              ) : (
+                <>
+                  <span
+                    className="absolute top-0 bottom-0 w-0 border-l-[1.5px] border-dashed border-lime"
+                    style={{ left: `${geo.left(pos)}%` }}
+                  />
+                  <div
+                    className="absolute size-5.5 -translate-1/2 rounded-full border-5 border-panel bg-lime"
+                    style={{ left: `${geo.left(pos)}%`, top: `${geo.top(eleAt(route, pos))}%` }}
+                  />
+                  <span
+                    className="absolute top-0 rounded-full bg-lime px-3 py-1 text-xs font-bold whitespace-nowrap text-night"
+                    style={{ left: `${geo.left(pos)}%`, transform: `translateX(${anchorX(geo.left(pos))})` }}
+                  >
+                    Stopped · {km(pos, 1)} km
+                  </span>
+                </>
+              )
+            }
+          </ProfileChart>
+          <KmAxis totalM={route.total} />
+        </section>
+
+        <div className="flex flex-wrap gap-5">
+          <div className="grid min-w-0 flex-[2_1_640px] grid-cols-2 gap-4 md:grid-cols-3">
+            <Tile label="Time" value={hms(session.elapsedS)} valueClass="text-lime" />
+            <Tile label="Distance" value={km(ranM)} unit={finished ? "km" : `of ${km(route.total)} km`} />
+            <Tile
+              label="Climbed"
+              value={`+${Math.round(session.climbedM)}`}
+              unit={finished ? "m" : `of ${Math.round(route.ascent)} m`}
+              valueClass="text-flame"
+            />
+            <Tile label="Avg pace" value={avgPace} unit="/km" />
+            <Tile label="Avg heart rate" value={session.hrAvg ?? "–"} unit="bpm" valueClass="text-pink" />
+            <Tile label="Energy" value={session.kcal ?? "–"} unit="kcal" />
+          </div>
+
+          <section className="flex min-w-0 flex-[1_1_380px] flex-col gap-3 rounded-3xl bg-panel p-5.5">
+            {finished ? (
+              <>
+                <p className="text-[17px] font-bold">Climbs</p>
+                <ClimbList climbs={climbs} samples={session.samples} timed />
+              </>
+            ) : (
+              <>
+                <div className="flex items-baseline justify-between gap-3">
+                  <p className="text-[17px] font-bold">Still out there</p>
+                  <p className="text-sm text-mist">
+                    {km(leftM)} km · +{Math.round(leftUp)} m
+                  </p>
+                </div>
+                <ClimbList climbs={ahead} samples={session.samples} />
+              </>
+            )}
+            <div className="mt-auto flex flex-wrap gap-2.5 pt-2">
+              {!finished && (
+                <button
+                  type="button"
+                  disabled={!canResume}
+                  onClick={() => runner.startRun(pos)}
+                  className={`${btn.primary} h-13.5 flex-[1_1_100%] text-base`}
+                >
+                  <PlayIcon size={16} />
+                  Resume from {km(pos, 1)} km
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={runner.closeSummary}
+                className={`${finished ? btn.primary : btn.outline} h-13.5 flex-[1_1_160px] text-base`}
+              >
+                Plan the next run
+              </button>
+            </div>
+            {!finished && !canResume && (
+              <p className="text-center text-sm text-mist">Reconnect the treadmill or watch to resume.</p>
+            )}
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Legend({ color, children }: { color: string; children: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className={`h-1 w-4.5 rounded-sm ${color}`} />
+      {children}
+    </span>
+  );
+}
+
+function Tile({
+  label,
+  value,
+  unit,
+  valueClass = "",
+}: {
+  label: string;
+  value: string | number;
+  unit?: string;
+  valueClass?: string;
+}) {
+  return (
+    <section className="rounded-3xl bg-panel px-5.5 py-5">
+      <p className="text-sm text-mist">{label}</p>
+      <p className={`mt-0.5 text-[clamp(30px,3vw,40px)] font-extrabold tracking-[-0.03em] ${valueClass}`}>
+        {value}
+        {unit && <span className="ml-1.5 text-[17px] font-medium tracking-normal text-mist">{unit}</span>}
+      </p>
+    </section>
+  );
+}
+
+function ClimbList({ climbs, samples, timed }: { climbs: Climb[]; samples: Sample[]; timed?: boolean }) {
+  if (!climbs.length) return <p className="text-[15px] text-haze">No big climbs on this route.</p>;
+  return (
+    <ul className="flex flex-col gap-3">
+      {climbs.map((c, i) => {
+        const t0 = timeAt(samples, c.startM);
+        const t1 = timeAt(samples, c.endM);
+        // only time a climb this run covered from its foot
+        const t = t0 !== null && t1 !== null && samples[0]?.d <= c.startM + 20 ? t1 - t0 : null;
+        return (
+          <li key={c.startM} className="flex items-center gap-3 text-[15px]">
+            <span className={`size-2.5 flex-none rounded-full ${CLIMB_COLORS[i % CLIMB_COLORS.length]}`} />
+            <span className="flex-1">
+              Climb {i + 1} · {km(c.startM, 1)}–{km(c.endM, 1)} km
+            </span>
+            <span className="font-bold">+{Math.round(c.gainM)} m</span>
+            {timed && <span className="w-[70px] text-right text-mist">{t !== null ? hms(t) : "–"}</span>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

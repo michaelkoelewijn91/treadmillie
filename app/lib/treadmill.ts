@@ -6,6 +6,9 @@ import {
   MACHINE_STATUS,
   OP_REQUEST_CONTROL,
   OP_RESPONSE,
+  OP_START_RESUME,
+  OP_STOP_PAUSE,
+  STOP_PAUSE_PAUSE,
   RESULT_NOT_PERMITTED,
   RESULT_OK,
   RESULT_TIMEOUT,
@@ -37,6 +40,7 @@ export class Treadmill {
   private device: BluetoothDevice | null = null;
   private cp: BluetoothRemoteGATTCharacteristic | null = null;
   private cpPending: { op: number; resolve: (r: ControlResult) => void } | null = null;
+  private cpQueue: Promise<unknown> = Promise.resolve();
 
   constructor(private events: TreadmillEvents) {}
 
@@ -114,7 +118,31 @@ export class Treadmill {
     return r === RESULT_OK;
   }
 
-  private async cpWrite(bytes: number[]): Promise<ControlResult> {
+  /** Pause the belt (FTMS Stop or Pause, "pause"). */
+  pause(): Promise<boolean> {
+    return this.command([OP_STOP_PAUSE, STOP_PAUSE_PAUSE], "Pause belt");
+  }
+
+  /** Start or resume the belt (FTMS Start or Resume). */
+  resume(): Promise<boolean> {
+    return this.command([OP_START_RESUME], "Resume belt");
+  }
+
+  private async command(bytes: number[], label: string): Promise<boolean> {
+    let r = await this.cpWrite(bytes);
+    if (r === RESULT_NOT_PERMITTED && (await this.requestControl())) r = await this.cpWrite(bytes);
+    this.events.log(`${label} → ${resultText(r)}`);
+    return r === RESULT_OK;
+  }
+
+  /** Control point writes go one at a time: each waits for its response. */
+  private cpWrite(bytes: number[]): Promise<ControlResult> {
+    const run = this.cpQueue.then(() => this.cpWriteNow(bytes));
+    this.cpQueue = run.catch(() => {});
+    return run;
+  }
+
+  private async cpWriteNow(bytes: number[]): Promise<ControlResult> {
     if (!this.cp) throw new Error("Not connected");
     const op = bytes[0];
     const p = new Promise<ControlResult>((resolve) => {

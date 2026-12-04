@@ -1,0 +1,158 @@
+import type { GpxRoute, Waypoint } from "./gpx";
+
+// Pure helpers that read things off a parsed route: elevation at a point,
+// steep sections ahead, climbs, capped sections. No browser APIs.
+
+const idx = (route: GpxRoute, d: number) => Math.min(Math.max(Math.round(d / route.step), 0), route.ele.length - 1);
+
+/** Smoothed elevation (m) at `d` metres along the route. */
+export function eleAt(route: GpxRoute, d: number): number {
+  return route.ele[idx(route, d)];
+}
+
+/** Metres climbed on the route between `a` and `b` metres. */
+export function ascentBetween(route: GpxRoute, a: number, b: number): number {
+  const i0 = idx(route, Math.min(a, b));
+  const i1 = idx(route, Math.max(a, b));
+  let up = 0;
+  for (let i = i0 + 1; i <= i1; i++) {
+    const dz = route.ele[i] - route.ele[i - 1];
+    if (dz > 0) up += dz;
+  }
+  return up;
+}
+
+/** The highest point: where it is and how high. */
+export function summit(route: GpxRoute): { d: number; ele: number } {
+  let best = 0;
+  route.ele.forEach((v, i) => {
+    if (v > route.ele[best]) best = i;
+  });
+  return { d: best * route.step, ele: route.ele[best] };
+}
+
+/** The first waypoint still ahead of `d`. */
+export function nextWaypoint(route: GpxRoute, d: number): Waypoint | null {
+  return route.waypoints.find((w) => w.d > d + 5) ?? null;
+}
+
+/** Grade from which a section counts as "steep" and gets called out. */
+export const STEEP_GRADE = 10;
+
+export interface SteepSection {
+  /** metres from `d` to the start of the section */
+  inM: number;
+  lengthM: number;
+  /** peak grade in the section, % */
+  grade: number;
+}
+
+/**
+ * The steep section you're on (`inM` 0, length = what's left of it), or the
+ * next one that starts within `windowM` metres.
+ */
+export function steepAhead(route: GpxRoute, d: number, windowM = 1000, threshold = STEEP_GRADE): SteepSection | null {
+  const g = route.grade;
+  let i = idx(route, d);
+  const end = Math.min(idx(route, d + windowM), g.length - 1);
+  while (i <= end && g[i] < threshold) i++;
+  if (i > end) return null;
+  const start = i;
+  let peak = g[i];
+  // a section ends once the grade drops clearly below the threshold
+  while (i < g.length && g[i] >= threshold - 2) {
+    peak = Math.max(peak, g[i]);
+    i++;
+  }
+  const from = Math.max(start * route.step, d);
+  return { inM: from - d, lengthM: i * route.step - from, grade: peak };
+}
+
+/** Average grade of `count` equal slices of the next `windowM` metres. */
+export function gradeBars(route: GpxRoute, d: number, windowM = 1000, count = 12): number[] {
+  const slice = windowM / count;
+  return Array.from({ length: count }, (_, k) => {
+    const a = idx(route, d + k * slice);
+    const b = Math.max(a, idx(route, d + (k + 1) * slice) - 1);
+    let s = 0;
+    for (let i = a; i <= b; i++) s += route.grade[i];
+    return s / (b - a + 1);
+  });
+}
+
+export interface Climb {
+  startM: number;
+  endM: number;
+  gainM: number;
+}
+
+/**
+ * Notable climbs: a stretch from a low point to a high point that gains at
+ * least `minGain` metres, ending when the route drops `dropTolerance` metres
+ * below the top.
+ */
+export function findClimbs(route: GpxRoute, minGain = 80, dropTolerance = 40): Climb[] {
+  const e = route.ele;
+  const climbs: Climb[] = [];
+  let lo = 0;
+  let hi = 0;
+  for (let i = 1; i < e.length; i++) {
+    if (e[i] > e[hi]) hi = i;
+    const dropped = e[hi] - e[i] >= dropTolerance;
+    if (dropped || i === e.length - 1) {
+      if (hi > lo && e[hi] - e[lo] >= minGain)
+        climbs.push({ startM: lo * route.step, endM: hi * route.step, gainM: e[hi] - e[lo] });
+    }
+    if (dropped || e[i] < e[lo]) {
+      // start looking for the next climb from here
+      lo = i;
+      hi = i;
+    }
+  }
+  return climbs;
+}
+
+export interface CapWarning {
+  kind: "max" | "min";
+  /** the route's steepest grade in that direction, before scaling */
+  routeGrade: number;
+  limit: number;
+  lengthM: number;
+}
+
+/** Stretches where the scaled route grade is outside the incline limits. */
+export function capWarnings(route: GpxRoute, scale: number, minInc: number, maxInc: number): CapWarning[] {
+  let overM = 0;
+  let underM = 0;
+  let minGrade = 0;
+  for (const g of route.grade) {
+    if (g * scale > maxInc) overM += route.step;
+    if (g * scale < minInc) underM += route.step;
+    minGrade = Math.min(minGrade, g);
+  }
+  const out: CapWarning[] = [];
+  if (overM > 0) out.push({ kind: "max", routeGrade: route.maxGrade, limit: maxInc, lengthM: overM });
+  if (underM > 0) out.push({ kind: "min", routeGrade: minGrade, limit: minInc, lengthM: underM });
+  return out;
+}
+
+/**
+ * Rough finish-time range in hours, for runners doing 8–11 km/h on the flat
+ * and losing about an hour per 1000 m of climbing.
+ */
+export function estimateHours(route: GpxRoute): [number, number] {
+  const km = route.total / 1000;
+  const climb = route.ascent / 1000;
+  return [km / 11 + climb, km / 8 + climb];
+}
+
+/** Down-sampled [distance m, elevation m] points for drawing, at most `max` of them. */
+export function profilePoints(route: GpxRoute, max = 400): [number, number][] {
+  const n = route.ele.length;
+  const every = Math.max(1, Math.ceil(n / max));
+  const pts: [number, number][] = [];
+  for (let i = 0; i < n; i += every) pts.push([i * route.step, route.ele[i]]);
+  if ((n - 1) % every !== 0) pts.push([(n - 1) * route.step, route.ele[n - 1]]);
+  pts[pts.length - 1][0] = route.total; // the last sample sits at the finish
+  return pts;
+}

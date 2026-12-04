@@ -1,7 +1,19 @@
-import { HR_MEASUREMENT, HR_SERVICE, RSC_MEASUREMENT, RSC_SERVICE, parseHR, parseRSC, type RscData } from "./rsc";
+import {
+  BATTERY_LEVEL,
+  BATTERY_SERVICE,
+  HR_MEASUREMENT,
+  HR_SERVICE,
+  RSC_MEASUREMENT,
+  RSC_SERVICE,
+  parseHR,
+  parseRSC,
+  type RscData,
+} from "./rsc";
 
 export interface WatchData extends Partial<RscData> {
   heartRate?: number;
+  /** battery level in %, if the watch reports it */
+  battery?: number;
   /** calibrated distance covered since connecting, in metres */
   totalM?: number;
 }
@@ -38,7 +50,7 @@ export class Watch {
   async connect(bt: Bluetooth): Promise<void> {
     const { onStatus, log } = this.events;
     onStatus('Start "Virtual Run" on your watch, then choose it in the list…');
-    const device = await bt.requestDevice({ filters: [{ services: [RSC_SERVICE] }], optionalServices: [HR_SERVICE] });
+    const device = await bt.requestDevice({ filters: [{ services: [RSC_SERVICE] }], optionalServices: [HR_SERVICE, BATTERY_SERVICE] });
     this.device = device;
     device.addEventListener("gattserverdisconnected", this.handleDisconnect);
     const server = await device.gatt!.connect();
@@ -55,6 +67,16 @@ export class Watch {
       await hr.startNotifications();
     } catch {
       log("Watch: no heart rate service");
+    }
+    try {
+      const bat = await (await server.getPrimaryService(BATTERY_SERVICE)).getCharacteristic(BATTERY_LEVEL);
+      this.data = { ...this.data, battery: (await bat.readValue()).getUint8(0) };
+      bat.addEventListener("characteristicvaluechanged", (e) => {
+        this.data = { ...this.data, battery: valueOf(e).getUint8(0) };
+      });
+      await bat.startNotifications().catch(() => {}); // notify is optional for battery level
+    } catch {
+      log("Watch: no battery service");
     }
     log("Watch connected: " + (device.name || "unknown"));
   }
