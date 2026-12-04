@@ -5,3 +5,8 @@
 # React Router
 /.react-router/
 /build/
+
+# Cloudflare
+/.wrangler/
+/worker/worker-configuration.d.ts
+.dev.vars*

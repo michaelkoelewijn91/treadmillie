@@ -5,8 +5,10 @@
   "scripts": {
     "build": "react-router build",
     "dev": "react-router dev",
-    "preview": "vite preview --outDir build/client",
-    "typecheck": "react-router typegen && tsc"
+    "preview": "pnpm run build && wrangler dev",
+    "deploy": "pnpm run build && wrangler deploy",
+    "cf-typegen": "wrangler types worker/worker-configuration.d.ts",
+    "typecheck": "react-router typegen && tsc && pnpm run cf-typegen && tsc -p worker"
   },
   "dependencies": {
     "@react-router/node": "^8.5.3",
@@ -24,7 +26,8 @@
     "@types/web-bluetooth": "^0.0.22",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
-    "vite": "^8.4.1"
+    "vite": "^8.4.1",
+    "wrangler": "^4.170.0"
   },
   "packageManager": "pnpm@12.26.0"
 }
