@@ -43,8 +43,10 @@ export interface SteepSection {
   /** metres from `d` to the start of the section */
   inM: number;
   lengthM: number;
-  /** peak grade in the section, % */
+  /** average grade over `lengthM` (what's left of the section), % */
   grade: number;
+  /** steepest short stretch in the section, % */
+  peak: number;
 }
 
 /**
@@ -65,7 +67,12 @@ export function steepAhead(route: GpxRoute, d: number, windowM = 1000, threshold
     i++;
   }
   const from = Math.max(start * route.step, d);
-  return { inM: from - d, lengthM: i * route.step - from, grade: peak };
+  const to = Math.min(i, g.length - 1) * route.step;
+  const lengthM = i * route.step - from;
+  // Report the average, not the peak: "52% for 5.5 km" reads as 5.5 km at
+  // 52%, when it was one 60 m spike in a climb that averages about 20%.
+  const grade = to > from ? ((eleAt(route, to) - eleAt(route, from)) / (to - from)) * 100 : peak;
+  return { inM: from - d, lengthM, grade, peak };
 }
 
 /** Average grade of `count` equal slices of the next `windowM` metres. */
