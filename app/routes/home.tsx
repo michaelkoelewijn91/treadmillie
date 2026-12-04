@@ -6,7 +6,7 @@ import type { Route } from "./+types/home";
 
 export function meta({}: Route.MetaArgs) {
   return [
-    { title: "Treadmillie" },
+    { title: "Trailrunner" },
     { name: "description", content: "Run GPX routes on an FTMS treadmill: the incline follows the hills." },
     { name: "theme-color", content: "#0f1433" },
   ];

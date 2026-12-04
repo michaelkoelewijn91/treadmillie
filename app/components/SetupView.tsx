@@ -25,7 +25,7 @@ export function SetupView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
           <SetupScene />
           <div className="relative flex items-center gap-3">
             <Logo size={34} />
-            <span className="text-[22px] font-extrabold">Treadmillie</span>
+            <span className="text-[22px] font-extrabold">Trailrunner</span>
           </div>
           <h1 className="relative mt-14 text-[clamp(44px,5vw,64px)] leading-none font-extrabold tracking-[-0.03em] [overflow-wrap:anywhere]">
             {route ? (

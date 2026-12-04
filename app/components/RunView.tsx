@@ -47,7 +47,7 @@ export function RunView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
         <header className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex min-w-0 flex-wrap items-center gap-x-3.5 gap-y-1">
             <Logo />
-            <span className="text-[22px] font-extrabold tracking-[-0.01em]">Treadmillie</span>
+            <span className="text-[22px] font-extrabold tracking-[-0.01em]">Trailrunner</span>
             <span className="h-6 w-px bg-line" />
             <h1 className="text-base font-semibold">{route.name}</h1>
             <span className="text-[15px] text-mist">

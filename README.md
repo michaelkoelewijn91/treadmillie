@@ -1,8 +1,8 @@
-# Treadmillie 🏃
+# Trailrunner 🏃
 
 Run GPX routes on your treadmill. The app connects to an FTMS treadmill (built for the Cardiostrong IT70) over Web Bluetooth, follows the route's slope and sets the incline for you, like Kinomap does. A Garmin watch in Virtual Run mode (RSC + heart rate) can be used as the distance source.
 
-Built with React Router 8 (SPA mode), React 19, Tailwind CSS 4 and TypeScript.
+Built with React Router 8 (SPA mode), React 19, Tailwind CSS 4 and TypeScript, and hosted on Cloudflare Workers.
 
 ## Getting started
 
@@ -11,14 +11,39 @@ pnpm install
 pnpm dev        # http://localhost:5173
 pnpm typecheck
 pnpm build      # static site in build/client
-pnpm preview    # serve the production build locally
+pnpm preview    # build, then serve it with the Worker locally (wrangler dev, http://localhost:8787)
+pnpm run deploy # build, then deploy to Cloudflare Workers
 ```
 
 ## Requirements
 
 - **Chrome or Edge** on Android, Windows, macOS or ChromeOS. Safari/iOS don't support Web Bluetooth (Bluefy is the exception).
-- **HTTPS or localhost.** Host `build/client` on any static HTTPS host (GitHub Pages, Netlify, …). Configure the host to serve `index.html` for unknown paths.
+- **HTTPS or localhost.** The app is set up for Cloudflare Workers (see below), which serves it over HTTPS. Any static HTTPS host works too: serve `build/client` and return `index.html` for unknown paths.
 - Close Kinomap/Zwift first: most treadmills accept one Bluetooth connection at a time.
+
+## Deploying to Cloudflare Workers
+
+The app stays a client-only SPA. `react-router build` writes it to `build/client`, and [Workers static assets](https://developers.cloudflare.com/workers/static-assets/) serves those files, with `index.html` for unknown paths. A small Worker in `worker/index.ts` only runs for `/api/*`, so there is room for server endpoints later (a Strava upload, say) without touching the app. Config is in `wrangler.jsonc`.
+
+First time:
+
+```bash
+pnpm install
+pnpm exec wrangler login   # opens the browser to sign in to Cloudflare
+pnpm run deploy            # builds and deploys; prints the https://trailrunner.<your-subdomain>.workers.dev URL
+```
+
+After that, `pnpm run deploy` is all you need. (Use `run`: plain `pnpm deploy` is a built-in pnpm command.) Other useful commands:
+
+```bash
+pnpm preview                        # build and run it locally on the Workers runtime
+pnpm exec wrangler tail             # live logs from the deployed Worker
+pnpm exec wrangler deployments list # past deploys (roll back with `wrangler rollback`)
+```
+
+To use your own domain, add it under the Worker's **Settings → Domains & Routes** in the Cloudflare dashboard, or add a `routes` entry to `wrangler.jsonc`. Secrets for future endpoints go in with `pnpm exec wrangler secret put NAME` (and in `.dev.vars` locally, which is git-ignored). After changing bindings in `wrangler.jsonc`, run `pnpm cf-typegen` to refresh the Worker's `Env` type.
+
+Keep browser-only code (Web Bluetooth, `localStorage`, anything in `app/`) out of `worker/`: it runs on the Workers runtime, not in the browser.
 
 ## What it does
 
@@ -44,6 +69,8 @@ app/
   components/         SetupView, RunView, SummaryView, ProfileChart (SVG), scenes, ui, icons
   routes/home.tsx     Picks the screen from the run session
   app.css             Tailwind theme: the "night stage" palette
+worker/index.ts       Cloudflare Worker: handles /api/* only, the SPA is static assets
+wrangler.jsonc        Cloudflare Workers config
 ```
 
 `navigator.bluetooth` is only touched from click handlers, so the build-time pre-render of `index.html` is safe.
