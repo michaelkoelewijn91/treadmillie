@@ -8,6 +8,7 @@ import { KmAxis, ProfileChart } from "./ProfileChart";
 import { SetupScene } from "./scenes";
 import { btn, Chip, FileButton, Strong } from "./ui";
 import { usePartOfDay } from "./usePartOfDay";
+import { ZonesSetting } from "./ZonesDialog";
 
 const GPX_ACCEPT = ".gpx,application/gpx+xml";
 
@@ -143,7 +144,7 @@ export function SetupView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
           <InclineSettings s={s} onChange={runner.updateSettings} />
 
           <div className="mt-auto flex flex-wrap gap-3">
-            {route && s.savedSpot !== null && s.savedSpot > 0 && (
+            {route && s.savedSpot !== null && s.savedSpot >= 100 && (
               <button
                 type="button"
                 disabled={!canStart}
@@ -280,7 +281,7 @@ function MiniProfile({ s }: { s: Snapshot }) {
 /** keep a centred label inside its box */
 export const clampPct = (p: number) => Math.min(Math.max(p, 6), 94);
 
-type NumericKey = Exclude<keyof Settings, "source">;
+type NumericKey = Exclude<keyof Settings, "source" | "hrZones">;
 
 const INCLINE_FIELDS: { key: NumericKey; label: string; unit: string; min: number; max: number; step: number }[] = [
   { key: "scale", label: "Incline scale", unit: "%", min: 10, max: 200, step: 10 },
@@ -349,15 +350,7 @@ function InclineSettings({ s, onChange }: { s: Snapshot; onChange: (p: Partial<S
           step={1}
           onChange={(v) => onChange({ watchCal: v })}
         />
-        <InlineNumber
-          label="Max heart rate"
-          unit="bpm"
-          value={st.maxHr}
-          min={120}
-          max={230}
-          step={1}
-          onChange={(v) => onChange({ maxHr: v })}
-        />
+        <ZonesSetting zones={st.hrZones} onChange={(z) => onChange({ hrZones: z })} />
       </div>
     </div>
   );
