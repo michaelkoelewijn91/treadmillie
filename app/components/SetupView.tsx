@@ -5,6 +5,7 @@ import { capWarnings, estimateHours, summit } from "~/lib/route-analysis";
 import type { Settings, Snapshot, SourceSetting, TrailRunner } from "~/lib/trail-runner";
 import { ArrowRightIcon, CheckIcon, Logo, PlayIcon, RouteIcon, TreadmillIcon, WarningIcon, WatchIcon } from "./icons";
 import { LogPanel } from "./LogPanel";
+import { RouteLibrary } from "./RouteLibrary";
 import { KmAxis, ProfileChart } from "./ProfileChart";
 import { SetupScene } from "./scenes";
 import { btn, Chip, FileButton, Strong } from "./ui";
@@ -147,6 +148,8 @@ export function SetupView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
             {s.routeError && <Warning>{s.routeError}</Warning>}
             {route && <MiniProfile s={s} />}
           </div>
+
+          <RouteLibrary runner={runner} loadedId={route ? s.libraryId : null} />
 
           <InclineSettings s={s} onChange={runner.updateSettings} />
 

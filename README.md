@@ -62,6 +62,12 @@ echo 'ORS_API_KEY=<your key>' >> .dev.vars        # for pnpm preview (git-ignore
 
 `pnpm dev` runs only the Vite app, without the Worker, so test the builder with `pnpm preview`.
 
+## Route library
+
+Every GPX you load, and every loop you run or download from the builder, is saved in the **Route library** on the setup screen, with its distance, climbing and a small elevation profile. Tap a route to load it; star, rename or delete it from its row. Each finished or stopped run (over a minute or 200 m) is added to the route's stats: how many runs, the best time for a full run from the start, and the last run. Per-km split times are kept too, for a ghost runner later.
+
+The library lives in this browser's IndexedDB (`app/lib/library.ts`: route details and GPX text in separate stores), so it stays on one device. **Export** saves the whole library, GPX files and runs included, to one JSON file; **Import** merges such a file into the library on another device (same routes are matched by their GPX content, and their runs and stars are merged).
+
 ## Share to Strava
 
 The recap screen has **Share to Strava**. It uploads the run as a **Virtual Run** on the real route: every second of the run becomes a point on the GPX track at the distance you'd reached, with the route's elevation, your heart rate, speed and (from a watch) cadence. A run that stopped early, or was resumed part way, only covers the stretch you actually ran. Strava gets a TCX file (`app/lib/tcx.ts`), gzipped, through the Worker (`worker/strava.ts`).
@@ -101,13 +107,14 @@ app/
     route-analysis.ts Steep sections ahead, climbs, capped stretches, estimates
     trail-runner.ts   The app's behaviour and run session as a framework-free store
     storage.ts        localStorage: last route, settings, saved spot
+    library.ts        Route library in IndexedDB: routes, run stats, export/import
     gpx-write.ts      GPX text from [lat, lon, ele] points
     tcx.ts            TCX activity file from a run's samples, on the route's real track
     strava.ts         /api/strava client: connect popup, upload, status polling
     route-builder.ts  /api/route client, place search, GPX download
     format.ts, bluetooth.ts
   hooks/useTrailRunner.ts   useSyncExternalStore binding + 1 s loop
-  components/         SetupView, RunView, SummaryView, ShareToStrava, ProfileChart (SVG), scenes, ui, icons
+  components/         SetupView, RouteLibrary, RunView, SummaryView, ShareToStrava, ProfileChart (SVG), scenes, ui, icons
   routes/home.tsx     Picks the screen from the run session
   routes/builder.tsx  Route builder (BuilderView + RouteMap)
   app.css             Tailwind theme: the "night stage" palette
