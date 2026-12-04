@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Fredoka", "Comic Sans MS", system-ui, sans-serif;
+
+  --color-ink: #2b2140;
+  --color-cream: #fff4dc;
+  --color-dots: #f3dfb4;
+  --color-sky: #8fd3ff;
+  --color-grass: #6ccf5a;
+  --color-sun: #ffd23f;
+  --color-coral: #ff6b6b;
+  --color-teal: #3ec5b5;
+  --color-grape: #9b7bff;
+  --color-bubblegum: #ff9ecf;
+  --color-ice: #e9f8ff;
+
+  /* tile pastels */
+  --color-butter: #ffe58a;
+  --color-mint: #b8f0e8;
+  --color-blush: #ffc6c6;
+  --color-lilac: #d8ccff;
+  --color-pistachio: #c9f2b8;
+  --color-peach: #ffd9a8;
+
+  /* chunky offset "sticker" shadows */
+  --shadow-pop-sm: 2px 2px 0 var(--color-ink);
+  --shadow-pop: 3px 3px 0 var(--color-ink);
+  --shadow-pop-md: 4px 4px 0 var(--color-ink);
+  --shadow-pop-lg: 5px 5px 0 var(--color-ink);
+  --shadow-pop-hover: 5px 6px 0 var(--color-ink);
+  --shadow-pop-pressed: 1px 1px 0 var(--color-ink);
+
+  --animate-bounce-run: bounce-run 1s ease-in-out infinite;
+  --animate-wiggle: wiggle 2s ease-in-out infinite;
+
+  @keyframes bounce-run {
+    50% {
+      transform: translateY(-5px) rotate(-6deg);
+    }
+  }
+  @keyframes wiggle {
+    0%,
+    100% {
+      transform: rotate(-1.5deg);
+    }
+    50% {
+      transform: rotate(1.5deg);
+    }
+  }
+}
+
+@layer base {
+  body {
+    @apply bg-cream font-sans leading-[normal] text-ink;
+    background-image: radial-gradient(var(--color-dots) 2px, transparent 2.5px);
+    background-size: 22px 22px;
+  }
+}
