@@ -32,7 +32,7 @@ app/
     gpx.ts            GPX parsing, resampling, smoothing, grade
     trail-runner.ts   The app's behaviour as a framework-free store
     tiles.ts          Which stat tiles to show
-    csv.ts, format.ts, bluetooth.ts
+    format.ts, bluetooth.ts
   hooks/useTrailRunner.ts   useSyncExternalStore binding + 1 s incline loop
   components/         Toolbar, Bubble, SettingsPanel, ElevationProfile (canvas), StatTiles, LogPanel
   routes/home.tsx     The page

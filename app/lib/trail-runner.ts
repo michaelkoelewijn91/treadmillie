@@ -1,5 +1,4 @@
 import { NO_BLUETOOTH_MSG, errorMessage, getBluetooth } from "./bluetooth";
-import { toCsv, downloadCsv, type CsvRow } from "./csv";
 import { num } from "./format";
 import type { InclineRange, TreadmillData } from "./ftms";
 import { describeRoute, gradeAt, parseGpx, type GpxRoute } from "./gpx";
@@ -49,7 +48,6 @@ export interface Snapshot {
   routeDist: number;
   targetIncline: number | null;
   currentGrade: number | null;
-  hasCsv: boolean;
 }
 
 interface Tracker {
@@ -87,7 +85,6 @@ export class TrailRunner {
   private lastSentAt = 0;
   private targetIncline: number | null = null;
   private currentGrade: number | null = null;
-  private csvLog: CsvRow[] = [];
 
   private listeners = new Set<() => void>();
   private snapshot: Snapshot;
@@ -97,7 +94,6 @@ export class TrailRunner {
     this.treadmill = new Treadmill({
       onRecord: (d) => {
         this.advance("treadmill", d.distanceM, d.speedKmh, 1);
-        this.logRow();
         this.emit();
       },
       onDisconnect: () => {
@@ -111,7 +107,6 @@ export class TrailRunner {
     this.watchDev = new Watch({
       onSample: (w) => {
         this.advance("watch", w.distanceM, w.speedKmh, this.watchCal());
-        if (!this.treadmill.connected) this.logRow();
         this.emit();
       },
       onDisconnect: () => {
@@ -158,7 +153,6 @@ export class TrailRunner {
       routeDist: this.routeDist,
       targetIncline: this.targetIncline,
       currentGrade: this.currentGrade,
-      hasCsv: this.csvLog.length > 0,
     };
   }
 
@@ -256,10 +250,6 @@ export class TrailRunner {
     this.setStatus("Following route – start the belt and run!");
   };
 
-  downloadCsv = () => downloadCsv(this.csvLog);
-  /** for tests / debugging */
-  csv = () => toCsv(this.csvLog);
-
   // ---------- route following ----------
   private stopRoute() {
     this.following = false;
@@ -302,20 +292,6 @@ export class TrailRunner {
       if (this.routeDist >= this.route.total) void this.finishRoute();
     }
     t.lastTick = now;
-  }
-
-  private logRow() {
-    const w = this.watchDev.data;
-    this.csvLog.push({
-      time: new Date().toISOString(),
-      routeDistM: this.following ? Math.round(this.routeDist) : "",
-      targetIncline: this.targetIncline ?? "",
-      ...this.treadmill.data,
-      watchSpeedKmh: w.speedKmh ?? "",
-      watchDistanceM: w.totalM !== undefined ? Math.round(w.totalM) : "",
-      watchCadence: w.cadence ?? "",
-      watchHR: w.heartRate ?? "",
-    });
   }
 
   /** Every second: work out the target incline and send it if it changed enough. */
