@@ -12,13 +12,14 @@ import {
   storeSettings,
   storeSpot,
 } from "./storage";
+import { parseZones, type HrZones } from "./hr-zones";
 import { Treadmill } from "./treadmill";
 import { Watch, type WatchData } from "./watch";
 
 export type Source = "treadmill" | "watch";
 export type SourceSetting = "auto" | Source;
 
-/** Raw input values (strings, like the form fields hold them). */
+/** Raw input values (strings, like the form fields hold them), plus optional heart-rate zones. */
 export interface Settings {
   source: SourceSetting;
   watchCal: string;
@@ -26,7 +27,8 @@ export interface Settings {
   maxInc: string;
   minInc: string;
   ahead: string;
-  maxHr: string;
+  /** optional heart-rate zones; zone info only shows when these are set */
+  hrZones: HrZones | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -36,7 +38,7 @@ export const DEFAULT_SETTINGS: Settings = {
   maxInc: "40",
   minInc: "-3",
   ahead: "15",
-  maxHr: "190",
+  hrZones: null,
 };
 
 /** One point of the run, taken every second while running. */
@@ -175,7 +177,8 @@ export class TrailRunner {
       },
       onDisconnect: () => {
         this.status = "Treadmill disconnected";
-        if (this.activeSource() === "treadmill" && this.following) this.pauseRun(false, "Treadmill disconnected. Run paused.");
+        if (this.activeSource() === "treadmill" && this.following)
+          this.pauseRun(false, "Treadmill disconnected. Run paused.");
         this.emit();
       },
       onStatus: this.setStatus,
@@ -234,8 +237,7 @@ export class TrailRunner {
       targetIncline: this.targetIncline,
       currentGrade: this.currentGrade,
       inclineAuto: this.inclineAuto,
-      speedKmh:
-        src === "watch" && watch.speedKmh !== undefined ? watch.speedKmh * this.watchCal() : tm.speedKmh,
+      speedKmh: src === "watch" && watch.speedKmh !== undefined ? watch.speedKmh * this.watchCal() : tm.speedKmh,
       heartRate: this.heartRate(),
       session: this.sessionView(),
       savedSpot: this.savedSpot,
@@ -265,7 +267,10 @@ export class TrailRunner {
     if (!this.restored) {
       this.restored = true;
       const saved = loadStoredSettings<Settings>();
-      if (saved) this.settings = { ...this.settings, ...saved };
+      if (saved) {
+        const { maxHr: _old, ...rest } = saved as Partial<Settings> & { maxHr?: unknown }; // maxHr: replaced by zones
+        this.settings = { ...this.settings, ...rest, hrZones: parseZones(rest.hrZones) };
+      }
       const r = loadStoredRoute();
       if (r) this.useGpx(r.text, r.fileName, false);
       this.emit();

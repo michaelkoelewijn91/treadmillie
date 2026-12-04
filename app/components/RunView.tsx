@@ -1,4 +1,4 @@
-import { hms, km, num, pace, shortDist, signed } from "~/lib/format";
+import { hms, km, pace, shortDist, signed } from "~/lib/format";
 import { eleAt, nextWaypoint, steepAhead, summit } from "~/lib/route-analysis";
 import type { Snapshot, TrailRunner } from "~/lib/trail-runner";
 import {
@@ -12,22 +12,16 @@ import {
   TreadmillIcon,
   WatchIcon,
 } from "./icons";
+import { zoneOf, type HrZones } from "~/lib/hr-zones";
 import { InclinePanel } from "./InclinePanel";
 import { gridSteps, ProfileChart } from "./ProfileChart";
 import { RunSky } from "./scenes";
 import { clampPct } from "./SetupView";
 import { btn, Dot, Stat } from "./ui";
+import { ZONE_NAMES } from "./ZonesDialog";
 
 /** Keep a label that points at `left`% inside its box: left-aligned near the start, right-aligned near the end. */
 export const anchorX = (left: number) => (left < 12 ? "-12px" : left > 88 ? "calc(-100% + 12px)" : "-50%");
-
-const ZONE_NAMES = ["recovery", "easy", "steady", "hard", "max"];
-
-/** Heart-rate zone 1–5 from % of max heart rate. */
-export function hrZone(hr: number, maxHr: number) {
-  const p = hr / maxHr;
-  return p < 0.6 ? 1 : p < 0.7 ? 2 : p < 0.8 ? 3 : p < 0.9 ? 4 : 5;
-}
 
 export function RunView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
   const route = s.route!;
@@ -209,7 +203,7 @@ export function RunView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
             <Stat label="Speed" icon={<GaugeIcon />} value={(s.speedKmh ?? 0).toFixed(1)} unit="km/h">
               {pace(s.speedKmh)} /km pace
             </Stat>
-            <HeartStat hr={s.heartRate} maxHr={num(s.settings.maxHr, 190)} />
+            <HeartStat hr={s.heartRate} zones={s.settings.hrZones} />
             <Stat label="Distance" icon={<DistanceIcon />} value={km(ranM)} unit="km">
               {distanceNote(s)}
             </Stat>
@@ -256,8 +250,8 @@ function RunAxis({ totalM }: { totalM: number }) {
   );
 }
 
-function HeartStat({ hr, maxHr }: { hr: number | undefined; maxHr: number }) {
-  const zone = hr ? hrZone(hr, maxHr) : null;
+function HeartStat({ hr, zones }: { hr: number | undefined; zones: HrZones | null }) {
+  const zone = hr && zones ? zoneOf(hr, zones) : null;
   return (
     <Stat
       label="Heart rate"
@@ -266,14 +260,24 @@ function HeartStat({ hr, maxHr }: { hr: number | undefined; maxHr: number }) {
       unit="bpm"
       valueClass="text-pink"
     >
-      <div className="flex flex-col gap-1.5">
-        <div aria-hidden="true" className="flex h-2 gap-[3px]">
-          {[1, 2, 3, 4, 5].map((z) => (
-            <span key={z} className={`flex-1 rounded ${z === zone ? "bg-pink" : "bg-track"}`} />
-          ))}
+      {zones ? (
+        <div className="flex flex-col gap-1.5">
+          <div aria-hidden="true" className="flex h-2 gap-[3px]">
+            {[1, 2, 3, 4, 5].map((z) => (
+              <span key={z} className={`flex-1 rounded ${z === zone ? "bg-pink" : "bg-track"}`} />
+            ))}
+          </div>
+          <p>
+            {zone === null
+              ? "No heart rate yet"
+              : zone === 0
+                ? "Below zone 1"
+                : `Zone ${zone} of 5 · ${ZONE_NAMES[zone - 1].toLowerCase()}`}
+          </p>
         </div>
-        <p>{zone ? `Zone ${zone} of 5 · ${ZONE_NAMES[zone - 1]}` : "No heart rate yet"}</p>
-      </div>
+      ) : (
+        !hr && "No heart rate yet"
+      )}
     </Stat>
   );
 }

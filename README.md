@@ -48,7 +48,7 @@ Keep browser-only code (Web Bluetooth, `localStorage`, anything in `app/`) out o
 ## What it does
 
 1. **Setup**: load a GPX file, link the treadmill and (optionally) a Garmin watch, and tune the incline settings. The route card shows the profile, aid stations (GPX waypoints on the track) and a warning when parts of the route will be capped at your min/max incline. The last route and your settings are remembered.
-2. **Run**: elapsed time and finish estimate, the route with your position, the next steep section and the next aid station, live incline (auto, or nudge it by hand with −/+), speed and pace, heart-rate zone, distance from both devices and what's left. Pause stops the belt and route progress; resume carries on.
+2. **Run**: elapsed time and finish estimate, the route with your position, the next steep section and the next aid station, live incline (auto, or nudge it by hand with −/+), speed and pace, heart rate (with your zone, if you entered zones), distance from both devices and what's left. Pause stops the belt and route progress; resume carries on.
 3. **Recap**: finished or stopped early. Elevation with your heart rate, time, distance, climbing, pace, heart rate, energy and the route's climbs. Stopping early saves your spot so you can resume from there later.
 
 ## Project layout
