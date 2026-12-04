@@ -11,11 +11,8 @@ import {
   type LibraryRoute,
 } from "~/lib/library";
 import type { TrailRunner } from "~/lib/trail-runner";
-import { DownloadIcon, PencilIcon, StarIcon, TrashIcon, UploadIcon } from "./icons";
+import { CloseIcon, DownloadIcon, LibraryIcon, PencilIcon, StarIcon, TrashIcon, UploadIcon } from "./icons";
 import { btn, FileButton } from "./ui";
-
-/** rows shown before "Show all" */
-const FIRST_ROWS = 5;
 
 /** The library's routes, kept fresh as they're added, renamed or run. Null while loading. */
 function useLibrary() {
@@ -38,9 +35,74 @@ function useLibrary() {
   return { routes, error };
 }
 
-export function RouteLibrary({ runner, loadedId }: { runner: TrailRunner; loadedId: string | null }) {
+/**
+ * The "Route library" button on the setup screen, and the modal that lists
+ * the saved routes. Picking a route loads it and closes the modal.
+ */
+export function RouteLibraryButton({
+  runner,
+  loadedId,
+  className,
+}: {
+  runner: TrailRunner;
+  loadedId: string | null;
+  className: string;
+}) {
   const { routes, error } = useLibrary();
-  const [showAll, setShowAll] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const d = dialog.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+
+  const count = routes?.length ?? 0;
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={className}>
+        <LibraryIcon size={16} />
+        Route library
+        {count > 0 && <span className="text-mist">{count}</span>}
+      </button>
+      <dialog
+        ref={dialog}
+        onClose={() => setOpen(false)}
+        aria-labelledby="library-title"
+        className="m-auto max-h-[min(760px,calc(100dvh-32px))] w-[min(680px,calc(100vw-32px))] rounded-[28px] bg-panel p-0 text-white backdrop:bg-night/80"
+      >
+        {open && (
+          <LibraryPanel
+            routes={routes ?? []}
+            loading={!routes}
+            error={error}
+            loadedId={loadedId}
+            runner={runner}
+            onClose={() => setOpen(false)}
+          />
+        )}
+      </dialog>
+    </>
+  );
+}
+
+function LibraryPanel({
+  routes,
+  loading,
+  error,
+  loadedId,
+  runner,
+  onClose,
+}: {
+  routes: LibraryRoute[];
+  loading: boolean;
+  error: string | null;
+  loadedId: string | null;
+  runner: TrailRunner;
+  onClose: () => void;
+}) {
   const [note, setNote] = useState<string | null>(null);
 
   const doExport = async () => {
@@ -73,36 +135,29 @@ export function RouteLibrary({ runner, loadedId }: { runner: TrailRunner; loaded
     }
   };
 
-  const list = routes ?? [];
-  const shown = showAll ? list : list.slice(0, FIRST_ROWS);
+  const load = (r: LibraryRoute) => {
+    void runner.loadFromLibrary(r);
+    onClose();
+  };
 
   return (
-    <div className="flex flex-col gap-3.5 rounded-3xl bg-panel p-5.5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[17px] font-bold">
-          Route library
-          {list.length > 0 && <span className="ml-2 text-sm font-semibold text-mist">{list.length}</span>}
-        </p>
-        <div className="flex gap-1">
-          <button
-            type="button"
-            onClick={doExport}
-            disabled={list.length === 0}
-            className={`${btn.secondary} h-9 px-3 text-[13px] text-haze`}
-            title="Save every route and its stats to a file"
-          >
-            <DownloadIcon size={14} />
-            Export
-          </button>
-          <FileButton
-            accept=".json,application/json"
-            onFile={doImport}
-            className={`${btn.secondary} h-9 px-3 text-[13px] text-haze`}
-          >
-            <UploadIcon size={14} />
-            Import
-          </FileButton>
+    <div className="flex max-h-[inherit] flex-col gap-4 p-6">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 id="library-title" className="text-2xl font-extrabold tracking-[-0.02em]">
+            Route library
+            {routes.length > 0 && <span className="ml-2 text-base font-semibold text-mist">{routes.length}</span>}
+          </h2>
+          <p className="mt-1 text-sm text-haze">Tap a route to load it.</p>
         </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="flex size-10 flex-none cursor-pointer items-center justify-center rounded-full bg-raised text-haze hover:text-white"
+        >
+          <CloseIcon size={18} />
+        </button>
       </div>
 
       {note && (
@@ -112,34 +167,48 @@ export function RouteLibrary({ runner, loadedId }: { runner: TrailRunner; loaded
       )}
       {error && <p className="text-sm text-warn">{error}</p>}
 
-      {routes && list.length === 0 && !error && (
-        <p className="text-sm text-mist">
-          Every GPX you load or loop you build is saved here, with your times on it. Tap one to run it again.
+      {!loading && routes.length === 0 && !error && (
+        <p className="rounded-2xl bg-raised px-4 py-5 text-sm text-mist">
+          No routes yet. Every GPX you load is saved here, and so is any loop you save on the map page. Your times show
+          up on each route after you run it.
         </p>
       )}
 
-      {shown.length > 0 && (
-        <ul className="flex flex-col gap-2">
-          {shown.map((r) => (
-            <RouteRow key={r.id} r={r} loaded={r.id === loadedId} runner={runner} />
+      {routes.length > 0 && (
+        <ul className="-mx-1 flex min-h-0 flex-col gap-2 overflow-y-auto px-1 py-1">
+          {routes.map((r) => (
+            <RouteRow key={r.id} r={r} loaded={r.id === loadedId} runner={runner} onLoad={() => load(r)} />
           ))}
         </ul>
       )}
 
-      {list.length > FIRST_ROWS && (
+      <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
         <button
           type="button"
-          onClick={() => setShowAll(!showAll)}
-          className="cursor-pointer self-start text-sm font-bold text-lime hover:text-lime-hi"
+          onClick={doExport}
+          disabled={routes.length === 0}
+          className={`${btn.secondary} h-10 bg-raised px-4 text-[13px] text-haze`}
+          title="Save every route and its stats to a file"
         >
-          {showAll ? "Show fewer" : `Show all ${list.length} routes`}
+          <DownloadIcon size={14} />
+          Export
         </button>
-      )}
+        <FileButton
+          accept=".json,application/json"
+          onFile={doImport}
+          className={`${btn.secondary} h-10 bg-raised px-4 text-[13px] text-haze`}
+        >
+          <UploadIcon size={14} />
+          Import
+        </FileButton>
+        <span className="text-xs text-mist">Move your library to another device as one file.</span>
+      </div>
     </div>
   );
 }
 
-function RouteRow({ r, loaded, runner }: { r: LibraryRoute; loaded: boolean; runner: TrailRunner }) {
+function RouteRow(p: { r: LibraryRoute; loaded: boolean; runner: TrailRunner; onLoad: () => void }) {
+  const { r, loaded, runner } = p;
   const [mode, setMode] = useState<"view" | "rename" | "delete">("view");
   const stats = routeStats(r);
 
@@ -173,7 +242,7 @@ function RouteRow({ r, loaded, runner }: { r: LibraryRoute; loaded: boolean; run
     >
       <button
         type="button"
-        onClick={() => void runner.loadFromLibrary(r)}
+        onClick={p.onLoad}
         aria-current={loaded || undefined}
         title={loaded ? "Loaded" : `Load ${r.name}`}
         className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-2xl p-2.5 pr-1 text-left sm:gap-3.5"

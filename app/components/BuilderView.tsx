@@ -3,12 +3,14 @@ import { Link, useNavigate } from "react-router";
 import { km } from "~/lib/format";
 import { buildLoop, downloadGpx, searchPlace, type BuiltRoute, type Surface } from "~/lib/route-builder";
 import { summit } from "~/lib/route-analysis";
-import { saveRoute } from "~/lib/library";
+import { hasRoute, saveRoute } from "~/lib/library";
 import { loadBuilder, storeBuilder, storeRoute } from "~/lib/storage";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
+  CheckIcon,
   DownloadIcon,
+  LibraryIcon,
   LocateIcon,
   Logo,
   RouteIcon,
@@ -119,7 +121,8 @@ export function BuilderView() {
 
   const runIt = () => {
     if (!result) return;
-    storeRoute({ fileName: result.fileName, text: result.gpx, source: "builder" });
+    // a built loop only goes into the route library when you press Save
+    storeRoute({ fileName: result.fileName, text: result.gpx, source: "builder", saved: true });
     navigate("/");
   };
 
@@ -382,16 +385,11 @@ function ResultCard({
       </ProfileChart>
       <KmAxis totalM={route.total} className="-mt-1.5" />
       <div className="flex flex-wrap gap-3">
-        <Action
-          onClick={() => {
-            downloadGpx(r);
-            saveRoute(r.gpx, r.route, "builder").catch(() => {});
-          }}
-          className={`${btn.outline} h-14 flex-[1_1_200px] text-[17px]`}
-        >
+        <Action onClick={() => downloadGpx(r)} className={`${btn.outline} h-14 flex-[1_1_200px] text-[17px]`}>
           <DownloadIcon size={18} />
           Download GPX
         </Action>
+        <SaveButton r={r} />
         <Action onClick={onRun} className={`${btn.primary} h-14 flex-[1_1_200px] text-[17px]`}>
           Run this route
           <ArrowRightIcon size={20} />
@@ -406,3 +404,41 @@ const Action = ({ onClick, className, children }: { onClick: () => void; classNa
     {children}
   </button>
 );
+
+/** Adds the built loop to the route library; shows when it's already there. */
+function SaveButton({ r }: { r: BuiltRoute }) {
+  const [state, setState] = useState<"unsaved" | "saving" | "saved" | "error">("unsaved");
+  useEffect(() => {
+    let live = true;
+    setState("unsaved");
+    hasRoute(r.gpx).then(
+      (has) => live && has && setState("saved"),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [r]);
+  const save = () => {
+    setState("saving");
+    saveRoute(r.gpx, r.route, "builder").then(
+      () => setState("saved"),
+      () => setState("error"),
+    );
+  };
+  return (
+    <button
+      type="button"
+      onClick={save}
+      disabled={state === "saving" || state === "saved"}
+      className={
+        state === "saved"
+          ? "inline-flex h-14 flex-[1_1_200px] items-center justify-center gap-2 rounded-full border-2 border-lime text-[17px] font-bold text-lime"
+          : `${btn.outline} h-14 flex-[1_1_200px] text-[17px]`
+      }
+    >
+      {state === "saved" ? <CheckIcon size={18} /> : <LibraryIcon size={18} />}
+      {state === "saved" ? "Saved to library" : state === "error" ? "Couldn't save. Try again" : "Save to library"}
+    </button>
+  );
+}

@@ -174,3 +174,16 @@ export const TrashIcon = (p: IconProps) => (
     <path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
   </Stroke>
 );
+
+export const CloseIcon = (p: IconProps) => (
+  <Stroke strokeWidth={2.4} {...p}>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </Stroke>
+);
+
+export const LibraryIcon = (p: IconProps) => (
+  <Stroke {...p}>
+    <rect x="3" y="4" width="18" height="16" rx="3" />
+    <path d="M3 15l4.5-5 4 4 2.5-2.5L21 17" />
+  </Stroke>
+);

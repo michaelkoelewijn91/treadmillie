@@ -150,6 +150,9 @@ export async function listRoutes(): Promise<LibraryRoute[]> {
   return all.sort((a, b) => Number(b.starred) - Number(a.starred) || b.lastUsedAt - a.lastUsedAt);
 }
 
+/** Whether this GPX text is already in the library. */
+export const hasRoute = async (text: string) => !!(await getMeta(routeId(text)));
+
 export async function loadGpxText(id: string): Promise<string | undefined> {
   const db = await openDb();
   return done(db.transaction(GPX).objectStore(GPX).get(id) as IDBRequest<string | undefined>);
