@@ -245,8 +245,7 @@ function GradeAhead({ route, d, compact = false }: { route: GpxRoute; d: number;
   const plotH = compact ? 56 : PLOT_H;
   const upH = plotH * (1 - downShare);
   const downH = plotH * downShare;
-  // the map overlay is too narrow for both "400 m" and "500 m"
-  const ticks = compact ? [0, 100, 200, 300, 500] : [0, 100, 200, 300, 400, 500];
+  const ticks = [0, 100, 200, 300, 400, 500];
   const labels = groups.map((_, k) => avgGrade(route, startM + k * BAR_M, startM + (k + 1) * BAR_M));
   const aheadAvg = avgGrade(route, d, d + AHEAD_M);
   const shift = ((d - startM) / (count * BAR_M)) * 100; // % of the strip's own width
@@ -272,6 +271,8 @@ function GradeAhead({ route, d, compact = false }: { route: GpxRoute; d: number;
           ))}
         </ul>
       </div>
+      {/* room on the right so "500 m" can sit centred under its tick, like the others */}
+      <div className="flex flex-col gap-[inherit] pr-4.5">
       <div
         role="img"
         aria-label={`Average grade in each 100 m of the next 500 m: ${viewLabels.map((g) => `${Math.round(g)}%`).join(", ")}. ${signed(aheadAvg, 1)}% over the whole 500 m.`}
@@ -330,16 +331,18 @@ function GradeAhead({ route, d, compact = false }: { route: GpxRoute; d: number;
         </div>
         <span aria-hidden="true" className="absolute top-0 bottom-0 left-0 w-0.5 bg-lime" />
       </div>
-      <div aria-hidden="true" className="relative -mt-1 h-4 text-xs text-mist">
+      <div aria-hidden="true" className="relative -mt-1.5 h-5 text-xs text-mist">
         {ticks.map((m) => (
           <span
             key={m}
-            className={`absolute ${m === 0 ? "left-0 font-bold text-lime" : m === AHEAD_M ? "right-0" : "-translate-x-1/2"}`}
-            style={m > 0 && m < AHEAD_M ? { left: `${(m / AHEAD_M) * 100}%` } : undefined}
+            className={`absolute top-0 flex flex-col ${m === 0 ? "items-start font-bold text-lime" : "-translate-x-1/2 items-center"}`}
+            style={{ left: `${(m / AHEAD_M) * 100}%` }}
           >
-            {m === 0 ? "You" : m === AHEAD_M ? "500 m" : `${m} m`}
+            <span className={`h-1.5 w-0.5 ${m === 0 ? "bg-lime" : "bg-line"}`} />
+            <span className="whitespace-nowrap">{m === 0 ? "You" : `${m} m`}</span>
           </span>
         ))}
+      </div>
       </div>
     </div>
   );
