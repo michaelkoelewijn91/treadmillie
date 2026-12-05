@@ -41,6 +41,8 @@ export class Treadmill {
   private cp: BluetoothRemoteGATTCharacteristic | null = null;
   private cpPending: { op: number; resolve: (r: ControlResult) => void } | null = null;
   private cpQueue: Promise<unknown> = Promise.resolve();
+  private rawLogged = 0;
+  private rawLoggedAt = 0;
 
   constructor(private events: TreadmillEvents) {}
 
@@ -61,6 +63,8 @@ export class Treadmill {
     const device = await bt.requestDevice({ filters: [{ services: [FTMS_SERVICE] }] });
     this.forget(device);
     this.device = device;
+    this.data = {}; // nothing left over from an earlier connection
+    this.rawLogged = 0;
     device.addEventListener("gattserverdisconnected", this.handleDisconnect);
     onStatus("Connecting…");
     const server = await device.gatt!.connect();
@@ -178,11 +182,26 @@ export class Treadmill {
   };
 
   private handleData = (e: Event) => {
-    const { more, data } = parseTreadmillData(valueOf(e));
+    const dv = valueOf(e);
+    const { more, data } = parseTreadmillData(dv);
+    this.logRaw(dv, data);
     this.data = { ...this.data, ...data };
     if (more) return; // wait for the rest of the record
     this.events.onRecord(this.data);
   };
+
+  /** The first few packets after connecting, then one every 30 s, raw and parsed: for checking what the treadmill sends. */
+  private logRaw(dv: DataView, data: TreadmillData) {
+    const now = Date.now();
+    if (this.rawLogged >= 4 && now - this.rawLoggedAt < 30_000) return;
+    this.rawLogged++;
+    this.rawLoggedAt = now;
+    const hex = Array.from(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength), (b) => b.toString(16).padStart(2, "0"));
+    const parsed = Object.entries(data)
+      .map(([k, v]) => `${k}=${v}`)
+      .join(" ");
+    this.events.log(`Treadmill data ${hex.join(" ")} → ${parsed || "nothing"}`);
+  }
 
   private handleStatus = (e: Event) => this.events.log("Machine status: 0x" + valueOf(e).getUint8(0).toString(16));
 

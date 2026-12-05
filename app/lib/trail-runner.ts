@@ -38,6 +38,7 @@ import {
   type BossRecord,
 } from "./boss-store";
 import { Watch, type WatchData } from "./watch";
+import { counterStep } from "./odometer";
 
 export type Source = "treadmill" | "watch";
 export type SourceSetting = "auto" | Source;
@@ -178,21 +179,19 @@ export interface Snapshot {
 }
 
 interface Tracker {
-  startDist: number | null;
+  /** the device's last distance reading, already calibrated */
+  lastDist: number | null;
   lastTick: number | null;
 }
 const freshTrackers = (): Record<Source, Tracker> => ({
-  treadmill: { startDist: null, lastTick: null },
-  watch: { startDist: null, lastTick: null },
+  treadmill: { lastDist: null, lastTick: null },
+  watch: { lastDist: null, lastTick: null },
 });
 
 /** Minimum gap between automatic incline changes, to spare the incline motor.
  * Manual −/+ presses and switching back to auto skip it. */
 const MIN_SEND_INTERVAL_MS = 10_000;
 const MIN_INCLINE_CHANGE = 0.5;
-
-const delta = (now: number | undefined, start: number | undefined) =>
-  now === undefined ? undefined : Math.max(0, now - (start ?? 0));
 
 export const routeKey = (r: GpxRoute) => `${r.name}|${Math.round(r.total)}`;
 
@@ -239,8 +238,8 @@ export class TrailRunner {
     resumedAt: number | null;
     samples: Sample[];
     kcalStart: number | null;
-    treadmillStart: number | undefined;
-    watchStart: number | undefined;
+    /** metres each device counted while running, to compare sources */
+    counted: Record<Source, number>;
     hrSum: number;
     hrN: number;
     hrMax: number;
@@ -356,8 +355,8 @@ export class TrailRunner {
       kcal: s.kcalStart !== null && kcalNow !== undefined ? Math.max(0, kcalNow - s.kcalStart) : null,
       hrAvg: s.hrN ? Math.round(s.hrSum / s.hrN) : null,
       hrMax: s.hrN ? s.hrMax : null,
-      treadmillM: delta(this.treadmill.connected ? this.treadmill.data.distanceM : undefined, s.treadmillStart),
-      watchM: delta(this.watchDev.connected ? this.watchDev.data.totalM : undefined, s.watchStart),
+      treadmillM: this.treadmill.connected ? s.counted.treadmill : undefined,
+      watchM: this.watchDev.connected ? s.counted.watch : undefined,
       debug: s.debug,
     };
   }
@@ -459,8 +458,6 @@ export class TrailRunner {
     if (!bt) return this.setStatus(NO_BLUETOOTH_MSG);
     try {
       await this.watchDev.connect(bt);
-      // connected or reconnected mid-run: the watch's distance restarts at 0
-      if (this.session) this.session.watchStart = undefined;
       this.status = (this.watchDev.name || "Watch") + " connected";
     } catch (err) {
       this.status = "Watch error: " + errorMessage(err);
@@ -604,8 +601,7 @@ export class TrailRunner {
       resumedAt: Date.now(),
       samples: [],
       kcalStart: this.treadmill.data.kcal ?? null,
-      treadmillStart: this.treadmill.data.distanceM,
-      watchStart: this.watchDev.data.totalM,
+      counted: { treadmill: 0, watch: 0 },
       hrSum: 0,
       hrN: 0,
       hrMax: 0,
@@ -911,17 +907,28 @@ export class TrailRunner {
       this.lastSource = active;
     }
     const t = this.trackers[src];
-    if (this.following && this.route && active === src && !this.session?.debug) {
-      if (distM !== undefined) {
-        const d = distM * factor;
-        if (t.startDist === null || d < t.startDist) t.startDist = d - this.routeDist;
-        this.routeDist = d - t.startDist;
-      } else if (t.lastTick && speedKmh) {
-        // integrate speed
-        this.routeDist += ((speedKmh * factor) / 3.6) * (Math.min(now - t.lastTick, 5000) / 1000);
-      }
-      if (this.routeDist >= this.route.total) void this.finishRoute();
+    const dtS = t.lastTick ? (now - t.lastTick) / 1000 : 0;
+    const moving = this.following && this.route && active === src && !this.session?.debug;
+    const counting = this.session?.state === "running" && !this.session.debug;
+    if (distM !== undefined) {
+      // count the steps between readings, so a counter that restarts at 0 doesn't send you back
+      const d = distM * factor;
+      const step = counterStep(t.lastDist, d, dtS, speedKmh === undefined ? undefined : speedKmh * factor);
+      if (step.kind === "restart" || step.kind === "jump")
+        this.log(
+          `${src === "treadmill" ? "Treadmill" : "Watch"} distance ${d < t.lastDist! ? "went back" : "jumped"} ` +
+            `from ${Math.round(t.lastDist!)} to ${Math.round(d)} m – counted ${Math.round(step.m)} m`,
+        );
+      t.lastDist = d;
+      if (moving) this.routeDist += step.m;
+      if (counting) this.session!.counted[src] += step.m;
+    } else if (t.lastTick && speedKmh) {
+      // no distance from this device: integrate speed
+      const m = ((speedKmh * factor) / 3.6) * Math.min(dtS, 5);
+      if (moving) this.routeDist += m;
+      if (counting) this.session!.counted[src] += m;
     }
+    if (moving && this.routeDist >= this.route!.total) void this.finishRoute();
     t.lastTick = now;
   }
 
