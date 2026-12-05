@@ -51,6 +51,8 @@ export class Watch {
     const { onStatus, log } = this.events;
     onStatus('Start "Virtual Run" on your watch, then choose it in the list…');
     const device = await bt.requestDevice({ filters: [{ services: [RSC_SERVICE] }], optionalServices: [HR_SERVICE, BATTERY_SERVICE] });
+    if (this.device && this.device !== device)
+      this.device.removeEventListener("gattserverdisconnected", this.handleDisconnect);
     this.device = device;
     device.addEventListener("gattserverdisconnected", this.handleDisconnect);
     const server = await device.gatt!.connect();
@@ -61,9 +63,7 @@ export class Watch {
 
     try {
       const hr = await (await server.getPrimaryService(HR_SERVICE)).getCharacteristic(HR_MEASUREMENT);
-      hr.addEventListener("characteristicvaluechanged", (e) => {
-        this.data = { ...this.data, heartRate: parseHR(valueOf(e)) };
-      });
+      hr.addEventListener("characteristicvaluechanged", this.handleHr);
       await hr.startNotifications();
     } catch {
       log("Watch: no heart rate service");
@@ -71,9 +71,7 @@ export class Watch {
     try {
       const bat = await (await server.getPrimaryService(BATTERY_SERVICE)).getCharacteristic(BATTERY_LEVEL);
       this.data = { ...this.data, battery: (await bat.readValue()).getUint8(0) };
-      bat.addEventListener("characteristicvaluechanged", (e) => {
-        this.data = { ...this.data, battery: valueOf(e).getUint8(0) };
-      });
+      bat.addEventListener("characteristicvaluechanged", this.handleBattery);
       await bat.startNotifications().catch(() => {}); // notify is optional for battery level
     } catch {
       log("Watch: no battery service");
@@ -100,6 +98,14 @@ export class Watch {
     this.lastTick = now;
     this.data = d;
     this.events.onSample(d);
+  };
+
+  private handleHr = (e: Event) => {
+    this.data = { ...this.data, heartRate: parseHR(valueOf(e)) };
+  };
+
+  private handleBattery = (e: Event) => {
+    this.data = { ...this.data, battery: valueOf(e).getUint8(0) };
   };
 
   private handleDisconnect = () => {

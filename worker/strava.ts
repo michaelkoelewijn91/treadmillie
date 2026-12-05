@@ -343,7 +343,20 @@ async function readTokens(request: Request, secret: string): Promise<Tokens | nu
 
 // ---------- AES-GCM sealing ----------
 
-async function cookieKey(secret: string): Promise<CryptoKey> {
+/** The derived key, per client secret: deriving it once per Worker instance instead of on every request. */
+const keys = new Map<string, Promise<CryptoKey>>();
+
+function cookieKey(secret: string): Promise<CryptoKey> {
+  let k = keys.get(secret);
+  if (!k) {
+    k = deriveCookieKey(secret);
+    keys.set(secret, k);
+    k.catch(() => keys.delete(secret));
+  }
+  return k;
+}
+
+async function deriveCookieKey(secret: string): Promise<CryptoKey> {
   const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), "HKDF", false, ["deriveKey"]);
   return crypto.subtle.deriveKey(
     {

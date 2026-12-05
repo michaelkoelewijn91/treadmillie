@@ -207,6 +207,9 @@ export class TrailRunner {
   private lastSource: Source | null = null;
   private lastSentIncline: number | null = null;
   private lastSentAt = 0;
+  /** an incline write is on its way, and the newest one asked for meanwhile */
+  private inclineWriting = false;
+  private queuedIncline: number | null = null;
   private targetIncline: number | null = null;
   private currentGrade: number | null = null;
   private inclineAuto = true;
@@ -670,6 +673,7 @@ export class TrailRunner {
   /** Fetch (or read the kept copy of) a boss climb and load it, ready to fight. */
   loadBoss = async (def: BossDef) => {
     if (this.session && (this.session.state === "running" || this.session.state === "paused")) return;
+    if (this.bossLoading === def.id) return; // already on its way
     this.bossLoading = def.id;
     this.bossError = null;
     this.emit();
@@ -677,10 +681,12 @@ export class TrailRunner {
     try {
       gpx = await loadBossGpx(def);
     } catch (err) {
+      if (this.bossLoading !== def.id) return; // another climb was picked meanwhile
       this.bossLoading = null;
       this.bossError = errorMessage(err);
       return this.emit();
     }
+    if (this.bossLoading !== def.id) return; // another climb was picked meanwhile
     this.bossLoading = null;
     // `saved`: boss climbs stay out of the route library
     this.useGpx(gpx, `${def.id}.gpx`, false, "upload", `${def.name}`, true);
@@ -877,10 +883,22 @@ export class TrailRunner {
       Math.abs(t - this.lastSentIncline) >= Math.max(range.step, MIN_INCLINE_CHANGE);
     if (changed && now - this.lastSentAt > MIN_SEND_INTERVAL_MS) {
       this.lastSentAt = now;
+      // one incline write at a time: presses made while one is on its way collapse into the latest
+      this.queuedIncline = t;
+      if (this.inclineWriting) return;
+      this.inclineWriting = true;
       try {
-        if (await this.treadmill.setIncline(t)) this.lastSentIncline = t;
-      } catch (e) {
-        this.log("Write error: " + errorMessage(e));
+        while (this.queuedIncline !== null) {
+          const next = this.queuedIncline;
+          this.queuedIncline = null;
+          try {
+            if (await this.treadmill.setIncline(next)) this.lastSentIncline = next;
+          } catch (e) {
+            this.log("Write error: " + errorMessage(e));
+          }
+        }
+      } finally {
+        this.inclineWriting = false;
       }
     }
   }

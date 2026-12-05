@@ -90,11 +90,23 @@ export const addAttempt = (id: string, a: BossAttempt) =>
 export const saveCheckpoint = (id: string, cp: BossCheckpoint | null) =>
   updateRecord(id, (r) => ({ ...r, checkpoint: cp }));
 
+/** Fetches in flight, by climb id: a second open while the first is still loading shares it. */
+const inFlight = new Map<string, Promise<string>>();
+
 /**
  * The climb's route as GPX: the kept copy, or fetched from /api/climb (and
  * then kept). Throws with a readable message.
  */
-export async function loadBossGpx(def: BossDef): Promise<string> {
+export function loadBossGpx(def: BossDef): Promise<string> {
+  let p = inFlight.get(def.id);
+  if (!p) {
+    p = fetchBossGpx(def).finally(() => inFlight.delete(def.id));
+    inFlight.set(def.id, p);
+  }
+  return p;
+}
+
+async function fetchBossGpx(def: BossDef): Promise<string> {
   const version = bossVersion(def);
   const rec = await getBossRecord(def.id).catch(() => null);
   if (rec?.gpx && rec.version === version) return rec.gpx;
