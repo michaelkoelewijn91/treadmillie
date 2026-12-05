@@ -213,7 +213,7 @@ function withFlyover(style: StyleSpecification, lines: Lines, { lite, imagery, r
       type: "line",
       source: "fly-done",
       layout: round,
-      // dark, so it can't be mistaken for the downhill blue ahead
+      // dark, so it can't be mistaken for the downhill cyan ahead
       paint: { "line-color": "#262c66", "line-width": 5, "line-opacity": 0.9 },
     },
   ];
