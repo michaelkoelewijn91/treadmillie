@@ -1,6 +1,6 @@
 import { num, shortDist, signed } from "~/lib/format";
 import { gradeAt, type GpxRoute } from "~/lib/gpx";
-import { gradeAhead, STEEP_GRADE, steepestOf, type SteepSection } from "~/lib/route-analysis";
+import { avgGrade, gradeAhead, STEEP_GRADE, type SteepSection } from "~/lib/route-analysis";
 import type { Snapshot, TrailRunner } from "~/lib/trail-runner";
 
 // The run screen's incline panel: what the treadmill is doing and why,
@@ -147,14 +147,15 @@ function SteepCard({
       <div className="min-w-0">
         <p className="text-[15px] font-medium text-haze">{onIt ? "You're on a steep climb" : "Next steep climb"}</p>
         <p className="text-[52px] leading-none font-extrabold tracking-[-0.03em] text-flame">
-          {Math.round(steep.peak)}%
-          <span className="ml-2 text-sm font-medium tracking-normal whitespace-nowrap text-haze">steepest</span>
+          {Math.round(steep.grade)}%
+          <span className="ml-2 text-sm font-medium tracking-normal whitespace-nowrap text-haze">average</span>
         </p>
         <p className="mt-1.5 text-sm text-white">
           {onIt
             ? `${shortDist(steep.lengthM)} left`
             : `Starts in ${shortDist(steep.inM)} · ${shortDist(steep.lengthM)} long`}
         </p>
+        <p className="text-sm text-haze">Steepest bit {Math.round(steep.peak)}%</p>
         {capped && <p className="text-sm text-haze">The treadmill tops out at {signed(maxI, 0)}%.</p>}
         {!onIt && ahead > 0 && <p className="text-sm text-haze">The incline starts rising {ahead} m before it.</p>}
       </div>
@@ -175,7 +176,9 @@ const PLOT_H = 88; // px for the bars, split between up and down
 /**
  * The route's real grade for the next kilometre, one thin bar per sample
  * (every 10 m), grouped per 100 m of the route. Each group is labelled with
- * the steepest grade in it, so the number is always one you'll actually run.
+ * its average grade (rise over 100 m), so the numbers add up to the same
+ * per-km figures as a Strava or Garmin breakdown; the bars still show the
+ * short steeper and gentler bits inside it.
  * The groups sit on the route's own 100 m grid and the strip slides left as
  * you run, so the bars glide towards "You" instead of jumping.
  */
@@ -194,8 +197,8 @@ function GradeAhead({ route, d }: { route: GpxRoute; d: number }) {
   const upH = PLOT_H * (1 - downShare);
   const downH = PLOT_H * downShare;
   const ticks = [0, 250, 500, 750, 1000];
-  const labels = groups.map(steepestOf);
-  const steepest = Math.max(...visible);
+  const labels = groups.map((_, k) => avgGrade(route, startM + k * BAR_M, startM + (k + 1) * BAR_M));
+  const kmAvg = avgGrade(route, d, d + AHEAD_M);
   const shift = ((d - startM) / (count * BAR_M)) * 100; // % of the strip's own width
   const viewLabels = labels.slice(0, AHEAD_M / BAR_M);
 
@@ -203,7 +206,7 @@ function GradeAhead({ route, d }: { route: GpxRoute; d: number }) {
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
         <p className="text-[15px] font-bold">
-          Grade ahead <span className="font-medium text-mist">· every 10 m, steepest per 100 m, next 1 km</span>
+          Grade ahead <span className="font-medium text-mist">· next 1 km averages {signed(kmAvg, 1)}%, labels per 100 m</span>
         </p>
         <ul className="flex flex-wrap gap-x-3.5 gap-y-1 text-xs text-haze" aria-label="Colours">
           {BANDS.map((b) => (
@@ -216,7 +219,7 @@ function GradeAhead({ route, d }: { route: GpxRoute; d: number }) {
       </div>
       <div
         role="img"
-        aria-label={`Steepest grade in each 100 m of the next kilometre: ${viewLabels.map((g) => `${Math.round(g)}%`).join(", ")}. Steepest ${Math.round(steepest)}%.`}
+        aria-label={`Average grade in each 100 m of the next kilometre: ${viewLabels.map((g) => `${Math.round(g)}%`).join(", ")}. ${signed(kmAvg, 1)}% over the whole kilometre.`}
         className="relative overflow-hidden"
       >
         <div
