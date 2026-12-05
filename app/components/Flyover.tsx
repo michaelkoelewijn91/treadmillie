@@ -256,6 +256,7 @@ export function Flyover(props: Props) {
   const [failed, setFailed] = useState(false);
   const mapRef = useRef<MlMap | null>(null);
   const smooth = useRef(new SmoothDistance());
+  const shownImagery = useRef(props.imagery);
   const { route, lite, imagery } = props;
 
   // a new reading from the run
@@ -302,6 +303,8 @@ export function Flyover(props: Props) {
         return;
       }
       mapRef.current = map;
+      // the map was built with this imagery: a later switch compares against it, not a switch made while it loaded
+      shownImagery.current = live.current.imagery;
       map.on("error", (e) => console.warn("flyover:", e.error?.message ?? e));
 
       const you = new ml.Marker({ element: markerEl(LIME, undefined, true) }).setLngLat(start).addTo(map);
@@ -447,7 +450,6 @@ export function Flyover(props: Props) {
   }, [route, lite]);
 
   // switch the base map, keeping terrain and the route
-  const shownImagery = useRef(imagery);
   useEffect(() => {
     const map = mapRef.current;
     if (!map || shownImagery.current === imagery) return;

@@ -59,6 +59,7 @@ export class Treadmill {
     const { onStatus, log } = this.events;
     onStatus("Choose your treadmill…");
     const device = await bt.requestDevice({ filters: [{ services: [FTMS_SERVICE] }] });
+    this.forget(device);
     this.device = device;
     device.addEventListener("gattserverdisconnected", this.handleDisconnect);
     onStatus("Connecting…");
@@ -78,9 +79,7 @@ export class Treadmill {
 
     try {
       const st = await svc.getCharacteristic(MACHINE_STATUS);
-      st.addEventListener("characteristicvaluechanged", (e) =>
-        log("Machine status: 0x" + valueOf(e).getUint8(0).toString(16)),
-      );
+      st.addEventListener("characteristicvaluechanged", this.handleStatus);
       await st.startNotifications();
     } catch {
       /* optional */
@@ -99,6 +98,15 @@ export class Treadmill {
 
   disconnect() {
     if (this.device?.gatt?.connected) this.device.gatt.disconnect();
+  }
+
+  /** Let go of the previous treadmill when another one is picked, so its disconnect can't pause this run. */
+  private forget(next: BluetoothDevice) {
+    const prev = this.device;
+    if (!prev || prev === next) return;
+    prev.removeEventListener("gattserverdisconnected", this.handleDisconnect);
+    if (prev.gatt?.connected) prev.gatt.disconnect();
+    this.cp = null;
   }
 
   async requestControl(): Promise<boolean> {
@@ -175,6 +183,8 @@ export class Treadmill {
     if (more) return; // wait for the rest of the record
     this.events.onRecord(this.data);
   };
+
+  private handleStatus = (e: Event) => this.events.log("Machine status: 0x" + valueOf(e).getUint8(0).toString(16));
 
   private handleDisconnect = () => {
     this.cp = null;

@@ -133,10 +133,14 @@ export async function shareRun(
 
   onProgress?.("Strava is processing it…");
   const deadline = Date.now() + 60_000;
+  // Strava asks for at most one poll a second; most uploads are done in a few seconds, so start
+  // quick and back off (1, 1.5, 2.25 … up to 5 s): about 15 polls at most instead of 40
+  let wait = 1000;
   while (!s.activityId && !s.error) {
     if (!s.id || Date.now() > deadline)
       throw new StravaApiError("Strava is still processing the run. It should show up in your feed shortly.");
-    await new Promise((r) => setTimeout(r, 1500)); // Strava asks for at most one poll a second
+    await new Promise((r) => setTimeout(r, wait));
+    wait = Math.min(wait * 1.5, 5000);
     s = await json<UploadStatus>(await fetch(`/api/strava/upload/${s.id}`, { credentials: "same-origin" }));
   }
   if (s.activityId) return { activityId: s.activityId, duplicate: s.duplicate };
