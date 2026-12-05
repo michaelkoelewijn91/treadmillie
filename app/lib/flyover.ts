@@ -119,14 +119,16 @@ export function lineBetween(route: GpxRoute, a: number, b: number): [number, num
 
 /**
  * Route colours by grade, the same bands as the Grade ahead chart: orange
- * for steep, lime for a climb, peri-blue downhill. Flat is a pale grey-blue
- * here (the chart's dark empty-bar colour would vanish on the Night map).
+ * for steep, lime for a climb. Two differ from the chart so they read on the
+ * map: downhill is a bright cyan (the chart's soft peri-blue melts into the
+ * grey Map style), and flat is a pale grey-blue (the chart's dark empty-bar
+ * colour would vanish on the Night map).
  */
 export const GRADE_BANDS = [
   { min: STEEP_GRADE, color: "#ff8a3d" },
   { min: 3, color: "#c6f432" },
   { min: -2, color: "#c9cdeb" },
-  { min: -Infinity, color: "#8d93e0" },
+  { min: -Infinity, color: "#22d8f0" },
 ] as const;
 
 export const gradeColor = (g: number) => GRADE_BANDS.find((b) => g >= b.min)!.color;
