@@ -41,6 +41,15 @@ pnpm exec wrangler tail             # live logs from the deployed Worker
 pnpm exec wrangler deployments list # past deploys (roll back with `wrangler rollback`)
 ```
 
+### Automatic deploys
+
+`.github/workflows/deploy.yml` runs `pnpm run deploy` every time something is merged into `main` (you can also start it by hand under **Actions → Deploy to Cloudflare → Run workflow**). It needs two repository secrets under **Settings → Secrets and variables → Actions**:
+
+- `CLOUDFLARE_API_TOKEN`: in the Cloudflare dashboard, **My Profile → API Tokens → Create Token**, pick the **Edit Cloudflare Workers** template, set **Account Resources** to your account and **Zone Resources** to *All zones* (or a single zone if you use a custom domain), then create it and copy the token.
+- `CLOUDFLARE_ACCOUNT_ID`: shown on the Workers & Pages overview in the dashboard, or via `pnpm exec wrangler whoami`.
+
+Worker secrets set with `wrangler secret put` live in Cloudflare and are kept across deploys, so the workflow never needs them.
+
 To use your own domain, add it under the Worker's **Settings → Domains & Routes** in the Cloudflare dashboard, or add a `routes` entry to `wrangler.jsonc`. Secrets for future endpoints go in with `pnpm exec wrangler secret put NAME` (and in `.dev.vars` locally, which is git-ignored). After changing bindings in `wrangler.jsonc`, run `pnpm cf-typegen` to refresh the Worker's `Env` type.
 
 Keep browser-only code (Web Bluetooth, `localStorage`, anything in `app/`) out of `worker/`: it runs on the Workers runtime, not in the browser.
