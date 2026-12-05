@@ -23,7 +23,6 @@ import {
   type LngLat,
 } from "~/lib/flyover";
 import { haversine, type GpxRoute } from "~/lib/gpx";
-import { AERIAL_SOURCES, aerialFor, clearWhiteEdges, isFlat } from "~/lib/imagery";
 import { eleAt, findClimbs } from "~/lib/route-analysis";
 
 // A 3D flyover of the route with MapLibre GL, using only free sources that
@@ -31,17 +30,13 @@ import { eleAt, findClimbs } from "~/lib/route-analysis";
 //  - terrain: Mapzen's Terrarium elevation tiles, open data on AWS
 //    (registry.opendata.aws/terrain-tiles), global, ~30 m in most places;
 //  - "Map" and "Night": OpenFreeMap's vector styles (OpenStreetMap data, no
-//    key, no request limits);
-//  - "Satellite": EOX Sentinel-2 cloudless (10 m imagery, free for
-//    non-commercial use with attribution) everywhere, with national aerial
-//    photos (0.1–1 m, open data) on top in Switzerland, France, Austria,
-//    the Netherlands, Spain and the US: see ~/lib/imagery.
+//    key, no request limits).
 // The map is only a picture: distance comes from the run (Garmin RSC or the
 // treadmill) and the incline still comes from the GPX heights.
 // MapLibre touches `window` when it loads, so it is imported inside the effect.
 
 export type FlyoverMode = "chase" | "top" | "peak";
-export type FlyoverImagery = "map" | "night" | "satellite";
+export type FlyoverImagery = "map" | "night";
 
 /** Another runner on the route, e.g. the Boss climbs ghost: drawn as a labelled dot at `d` metres. */
 export interface FlyoverMarker {
@@ -74,12 +69,8 @@ const DEM_TILES = "https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{
 const DEM_ATTRIBUTION =
   '<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank">Terrain: Mapzen, AWS Open Data</a>';
 const OFM = "https://tiles.openfreemap.org/styles/";
-const S2_YEAR = 2024;
-const S2_TILES = `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-${S2_YEAR}_3857/default/g/{z}/{y}/{x}.jpg`;
-const S2_ATTRIBUTION = `<a href="https://s2maps.eu" target="_blank">Sentinel-2 cloudless by EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data ${S2_YEAR})`;
 
 const LIME = "#c6f432";
-const NIGHT = "#0f1433";
 
 /** Look this far ahead along the route for the camera's heading. */
 const AIM_M = 100;
@@ -105,81 +96,7 @@ const ALT_TAU = 0.8;
 /** Seconds to blend from one view mode to the next. */
 const MODE_BLEND_S = 1.4;
 
-/**
- * Aerial tiles go through this scheme, as aerial://<source id>/<host and path>:
- * it drops "no photo here" tiles (404s, one flat colour) and clears the white
- * fill on border tiles, so Sentinel-2 shows through instead.
- */
-const AERIAL_SCHEME = "aerial";
-/** Real photo tiles are 5–40 kB; flat filler tiles are 0.6–3 kB. Only small ones are checked for being flat. */
-const MAYBE_FLAT_BYTES = 4000;
-
-const SAT_PAINT = { "raster-saturation": -0.1, "raster-brightness-max": 0.92 };
-
-let aerialAdded = false;
-function addAerialProtocol(ml: typeof import("maplibre-gl")) {
-  if (aerialAdded) return;
-  aerialAdded = true;
-  const whiteEdges = new Set(AERIAL_SOURCES.filter((a) => a.whiteEdges).map((a) => a.id));
-  ml.addProtocol(AERIAL_SCHEME, async (params, abort) => {
-    // an empty body draws nothing for this tile
-    const none = { data: new ArrayBuffer(0) };
-    const rest = params.url.slice(AERIAL_SCHEME.length + 3);
-    const slash = rest.indexOf("/");
-    const id = rest.slice(0, slash);
-    const res = await fetch(`https://${rest.slice(slash + 1)}`, { signal: abort.signal });
-    if (!res.ok) return none; // IGN and USGS answer 404 where they have nothing
-    const blob = await res.blob();
-    const bmp = await createImageBitmap(blob);
-    const meta = { cacheControl: res.headers.get("cache-control"), expires: res.headers.get("expires") };
-    const clearEdges = whiteEdges.has(id);
-    if ((blob.size >= MAYBE_FLAT_BYTES && !clearEdges) || typeof OffscreenCanvas === "undefined")
-      return { data: bmp, ...meta };
-    const c = new OffscreenCanvas(bmp.width, bmp.height);
-    const g = c.getContext("2d", { willReadFrequently: true })!;
-    g.drawImage(bmp, 0, 0);
-    const px = g.getImageData(0, 0, bmp.width, bmp.height);
-    if (blob.size < MAYBE_FLAT_BYTES && isFlat(px.data)) {
-      bmp.close();
-      return none;
-    }
-    if (!clearEdges || clearWhiteEdges(px.data, px.width, px.height) === 0) return { data: bmp, ...meta };
-    bmp.close();
-    g.putImageData(px, 0, 0);
-    return { data: c.transferToImageBitmap(), ...meta };
-  });
-}
-
-const styleSource = (imagery: FlyoverImagery, route: GpxRoute, lite: boolean): string | StyleSpecification => {
-  if (imagery !== "satellite") return `${OFM}${imagery === "night" ? "dark" : "liberty"}`;
-  const sources: Record<string, SourceSpecification> = {
-    s2: {
-      type: "raster",
-      tiles: [S2_TILES],
-      tileSize: 256,
-      // 10 m per pixel is all there is at z14; deeper tiles are only upscaled copies
-      maxzoom: 14,
-      attribution: S2_ATTRIBUTION,
-    },
-  };
-  const layers: LayerSpecification[] = [
-    { id: "bg", type: "background", paint: { "background-color": NIGHT } },
-    { id: "s2", type: "raster", source: "s2", paint: SAT_PAINT },
-  ];
-  for (const { source: a, bounds, key } of aerialFor(route)) {
-    sources[key] = {
-      type: "raster",
-      tiles: [a.tiles.replace("https://", `${AERIAL_SCHEME}://${a.id}/`)],
-      tileSize: 256,
-      bounds,
-      // phones draw at 1× pixels, so one zoom level less looks the same and loads a quarter of the tiles
-      maxzoom: lite ? Math.min(a.maxzoom, 17) : a.maxzoom,
-      attribution: a.attribution,
-    };
-    layers.push({ id: key, type: "raster", source: key, paint: SAT_PAINT });
-  }
-  return { version: 8, sources, layers };
-};
+const styleSource = (imagery: FlyoverImagery) => `${OFM}${imagery === "night" ? "dark" : "liberty"}`;
 
 interface Lines {
   route: GeoJSON.Feature;
@@ -199,15 +116,14 @@ interface Look {
 
 /**
  * Hillshade per base map: a low sun from the north-west, fixed to the map so
- * shadows don't swing as the camera turns. Photos already have real shadows,
- * so they get a lighter touch.
+ * shadows don't swing as the camera turns.
  */
 const hillshade = (imagery: FlyoverImagery, lite: boolean) => ({
   "hillshade-method": "combined" as const,
   "hillshade-illumination-anchor": "map" as const,
   "hillshade-illumination-direction": 315,
   "hillshade-illumination-altitude": 25,
-  "hillshade-exaggeration": (imagery === "satellite" ? 0.3 : imagery === "night" ? 0.5 : 0.6) * (lite ? 0.8 : 1),
+  "hillshade-exaggeration": (imagery === "night" ? 0.5 : 0.6) * (lite ? 0.8 : 1),
   "hillshade-shadow-color": imagery === "night" ? "#070a1f" : "#1b2440",
   "hillshade-highlight-color": imagery === "night" ? "#2b3170" : "#fff6e0",
   "hillshade-accent-color": imagery === "night" ? "#060914" : "#2a3352",
@@ -365,7 +281,6 @@ export function Flyover(props: Props) {
       const ml = (mod as { default?: typeof import("maplibre-gl") }).default ?? mod;
       if (cancelled || !box.current) return;
       ml.setWorkerUrl(workerUrl);
-      addAerialProtocol(ml);
       const climbs = findClimbs(route, 30, 20);
       const start = lngLatAt(route, live.current.distM);
       const lines: Lines = {
@@ -376,7 +291,7 @@ export function Flyover(props: Props) {
       try {
         map = new ml.Map({
           container: box.current,
-          style: styleSource(live.current.imagery, route, lite),
+          style: styleSource(live.current.imagery),
           transformStyle: (_prev, next) =>
             withFlyover(next, lines, { lite, imagery: live.current.imagery, relief: live.current.relief }),
           center: [start.lng, start.lat],
@@ -567,7 +482,7 @@ export function Flyover(props: Props) {
     const map = mapRef.current;
     if (!map || shownImagery.current === imagery) return;
     shownImagery.current = imagery;
-    map.setStyle(styleSource(imagery, route, lite), {
+    map.setStyle(styleSource(imagery), {
       transformStyle: (_prev, next) =>
         withFlyover(
           next!,
