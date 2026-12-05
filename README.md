@@ -54,6 +54,10 @@ To use your own domain, add it under the Worker's **Settings → Domains & Route
 
 Keep browser-only code (Web Bluetooth, `localStorage`, anything in `app/`) out of `worker/`: it runs on the Workers runtime, not in the browser.
 
+## Debug mode
+
+Open the app with `?debug=1` to simulate runs without a treadmill or watch (`?debug=0` turns it off again; the choice is remembered). Runs then start without a device, and the run screen gets a debug panel: a speed slider, a time multiplier (1×, 10×, 60×, 300×), jumps (±1 km, +100 m, next aid station, next climb, next boss landmark, near the finish) and a position scrubber. The simulator moves the same route position the treadmill and watch do, so incline commands (to a connected treadmill), boss ghosts and the recap react as in a real run. Debug runs are marked DEBUG and are never saved to the route library, resume spots, boss bests or checkpoints, and can't be shared to Strava.
+
 ## Route builder
 
 `/builder` makes a loop to run: click a start on the map (or search a place, or use your location), pick a distance and Trails or Roads, and it finds a round trip on real paths with elevation. Download it as GPX, or press **Run this route** to load it into the setup.

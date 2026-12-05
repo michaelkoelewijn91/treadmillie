@@ -4,6 +4,7 @@
 const ROUTE_KEY = "trailrunner:route";
 const SPOT_KEY = "trailrunner:spot";
 const SETTINGS_KEY = "trailrunner:settings";
+const DEBUG_KEY = "trailrunner:debug";
 
 // The app used to be called Treadmillie. Data saved under the old prefix is
 // moved to the new key the first time it is read, so nothing is lost.
@@ -111,3 +112,7 @@ export const loadStage = (): StoredStage => {
   return { ...s, relief: Number.isFinite(r) ? Math.min(Math.max(r, RELIEF_MIN), RELIEF_MAX) : DEFAULT_STAGE.relief };
 };
 export const storeStage = (s: StoredStage) => set(STAGE_KEY, s);
+
+/** Debug mode (simulated runs), switched with ?debug=1 / ?debug=0. */
+export const loadDebug = () => get<boolean>(DEBUG_KEY) === true;
+export const storeDebug = (on: boolean) => set(DEBUG_KEY, on || null);

@@ -5,10 +5,12 @@ import { gradeAt, parseGpx, type GpxRoute } from "./gpx";
 import { ascentBetween } from "./route-analysis";
 import {
   clearSpot,
+  loadDebug,
   loadSpot,
   loadStoredRoute,
   loadStoredSettings,
   storeRoute,
+  storeDebug,
   storeSettings,
   storeSpot,
   type StoredRoute,
@@ -101,6 +103,16 @@ export interface Session {
   /** metres each device counted during this run, to compare sources */
   treadmillM: number | undefined;
   watchM: number | undefined;
+  /** a simulated debug run: never saved to the library, bests or Strava */
+  debug: boolean;
+}
+
+/** The debug simulator's controls. */
+export interface SimState {
+  /** simulated running speed, km/h */
+  speedKmh: number;
+  /** how many simulated seconds pass per real second */
+  rate: number;
 }
 
 /** How a boss fight ended, for the recap. */
@@ -160,6 +172,9 @@ export interface Snapshot {
   /** id of a boss climb that's being fetched */
   bossLoading: string | null;
   bossError: string | null;
+
+  /** debug mode (?debug=1): runs are simulated. null when it's off. */
+  sim: SimState | null;
 }
 
 interface Tracker {
@@ -229,6 +244,7 @@ export class TrailRunner {
     hrSum: number;
     hrN: number;
     hrMax: number;
+    debug: boolean;
   } | null = null;
   private savedSpot: number | null = null;
   private boss: BossState | null = null;
@@ -240,6 +256,12 @@ export class TrailRunner {
   private timer: ReturnType<typeof setInterval> | null = null;
   private restored = false;
 
+  // debug simulator (?debug=1)
+  private debugOn = false;
+  private sim: SimState = { speedKmh: 10, rate: 1 };
+  private simTimer: ReturnType<typeof setInterval> | null = null;
+  private simLast = 0;
+
   constructor() {
     this.treadmill = new Treadmill({
       onRecord: (d) => {
@@ -248,7 +270,7 @@ export class TrailRunner {
       },
       onDisconnect: () => {
         this.status = "Treadmill disconnected";
-        if (this.activeSource() === "treadmill" && this.following)
+        if (this.activeSource() === "treadmill" && this.following && !this.session?.debug)
           this.pauseRun(false, "Treadmill disconnected. Run paused.");
         this.emit();
       },
@@ -264,7 +286,7 @@ export class TrailRunner {
         this.status =
           "Watch disconnected" +
           (this.settings.source === "auto" && this.treadmill.connected ? " – using treadmill distance" : "");
-        if (this.activeSource() === "watch" && this.following) this.pauseRun(false, "Watch disconnected. Run paused.");
+        if (this.activeSource() === "watch" && this.following && !this.session?.debug) this.pauseRun(false, "Watch disconnected. Run paused.");
         this.emit();
       },
       onStatus: this.setStatus,
@@ -316,6 +338,7 @@ export class TrailRunner {
       boss: this.boss,
       bossLoading: this.bossLoading,
       bossError: this.bossError,
+      sim: this.debugOn ? this.sim : null,
     };
   }
 
@@ -335,6 +358,7 @@ export class TrailRunner {
       hrMax: s.hrN ? s.hrMax : null,
       treadmillM: delta(this.treadmill.connected ? this.treadmill.data.distanceM : undefined, s.treadmillStart),
       watchM: delta(this.watchDev.connected ? this.watchDev.data.totalM : undefined, s.watchStart),
+      debug: s.debug,
     };
   }
 
@@ -342,6 +366,7 @@ export class TrailRunner {
   start() {
     if (!this.restored) {
       this.restored = true;
+      this.debugOn = readDebugFlag();
       const saved = loadStoredSettings<Settings>();
       if (saved) {
         const { maxHr: _old, ...rest } = saved as Partial<Settings> & { maxHr?: unknown }; // maxHr: replaced by zones
@@ -355,10 +380,16 @@ export class TrailRunner {
       this.emit();
     }
     if (!this.timer) this.timer = setInterval(() => void this.tick(), 1000);
+    if (!this.simTimer) {
+      this.simLast = performance.now();
+      this.simTimer = setInterval(() => this.simStep(), 200);
+    }
   }
   stop() {
     if (this.timer) clearInterval(this.timer);
+    if (this.simTimer) clearInterval(this.simTimer);
     this.timer = null;
+    this.simTimer = null;
   }
 
   // ---------- helpers ----------
@@ -374,6 +405,7 @@ export class TrailRunner {
 
   /** live speed from the position source, km/h */
   private liveSpeed(): number | undefined {
+    if (this.session?.debug) return this.session.state === "running" ? this.sim.speedKmh : 0;
     const watch = this.watchDev.data;
     return this.activeSource() === "watch" && watch.speedKmh !== undefined
       ? watch.speedKmh * this.watchCal()
@@ -549,10 +581,11 @@ export class TrailRunner {
   /** Start following the route, from the start or from `fromM` metres in. */
   startRun = async (fromM = 0) => {
     if (!this.route) return;
+    const debug = this.debugOn;
     const src = this.activeSource();
-    if (src === "watch" && !this.watchDev.connected)
+    if (!debug && src === "watch" && !this.watchDev.connected)
       return this.setStatus('Connect your watch first, or set "Position from" to Treadmill.');
-    if (src === "treadmill" && !this.treadmill.connected)
+    if (!debug && src === "treadmill" && !this.treadmill.connected)
       return this.setStatus("Connect the treadmill or your watch first.");
     if (this.treadmill.canControl && !(await this.treadmill.requestControl()))
       return this.setStatus("Treadmill refused control. Is another app connected?");
@@ -576,9 +609,11 @@ export class TrailRunner {
       hrSum: 0,
       hrN: 0,
       hrMax: 0,
+      debug,
     };
+    this.simLast = performance.now();
     this.recordSample(); // the start point, so the activity's track begins where you did
-    this.setStatus("Following route – start the belt and run!");
+    this.setStatus(debug ? "Debug run – simulated distance" : "Following route – start the belt and run!");
   };
 
   /** Pause or resume a running session. */
@@ -588,10 +623,12 @@ export class TrailRunner {
     if (s.state === "running") return this.pauseRun(true, "Paused");
     if (s.state !== "paused") return;
     const src = this.activeSource();
-    if (src === "watch" && !this.watchDev.connected) return this.setStatus("Reconnect your watch to resume.");
-    if (src === "treadmill" && !this.treadmill.connected) return this.setStatus("Reconnect the treadmill to resume.");
+    if (!s.debug && src === "watch" && !this.watchDev.connected) return this.setStatus("Reconnect your watch to resume.");
+    if (!s.debug && src === "treadmill" && !this.treadmill.connected)
+      return this.setStatus("Reconnect the treadmill to resume.");
     s.state = "running";
     s.resumedAt = Date.now();
+    this.simLast = performance.now();
     this.following = true;
     this.trackers = freshTrackers(); // continue from the current spot
     this.lastSentIncline = null;
@@ -631,7 +668,7 @@ export class TrailRunner {
     this.targetIncline = null;
     if (this.boss) {
       this.saveBossCheckpoint();
-    } else {
+    } else if (!s.debug) {
       this.savedSpot = this.routeDist;
       storeSpot(this.spotKey, this.routeDist);
       this.recordToLibrary(false);
@@ -765,7 +802,7 @@ export class TrailRunner {
       cp = { name: passed.name, m: passed.d, s: Math.round(b.carriedS + (at ? at.t : s.activeMs / 1000)) };
     }
     this.boss = { ...b, result: { kind: "stopped", checkpoint: cp } };
-    if (cp && cp !== b.record.checkpoint) {
+    if (cp && cp !== b.record.checkpoint && !s.debug) {
       const id = b.def.id;
       saveCheckpoint(id, cp).then(
         (record) => {
@@ -784,6 +821,7 @@ export class TrailRunner {
     const rank = rankFor(timeS, b.plan);
     const prevBestS = bestAttempt(b.record)?.timeS ?? null;
     this.boss = { ...b, result: { kind: "defeated", timeS, rank, prevBestS } };
+    if (s.debug) return; // debug runs don't count
     const id = b.def.id;
     addAttempt(id, { at: s.startedAt, timeS, rank, fromCheckpoint: b.fromCheckpoint }).then(
       (record) => {
@@ -791,6 +829,51 @@ export class TrailRunner {
       },
       (err) => this.log("Couldn't save the boss result: " + errorMessage(err)),
     );
+  }
+
+  // ---------- debug simulator ----------
+
+  /** Turn debug mode on or off; it's kept for the next visit too. */
+  setDebug = (on: boolean) => {
+    this.debugOn = on;
+    storeDebug(on);
+    this.emit();
+  };
+
+  setSim = (patch: Partial<SimState>) => {
+    this.sim = { ...this.sim, ...patch };
+    this.emit();
+  };
+
+  /** Debug runs only: move to `m` metres along the route (the finish ends the run). */
+  debugSeek = (m: number) => {
+    if (!this.route || !this.session?.debug) return;
+    if (this.session.state !== "running" && this.session.state !== "paused") return;
+    this.routeDist = Math.max(0, Math.min(m, this.route.total));
+    this.lastSentAt = 0; // let the incline follow right away
+    if (this.routeDist >= this.route.total) {
+      if (this.session.state === "running") void this.finishRoute();
+      else this.routeDist = this.route.total - 1;
+    } else {
+      this.currentGrade = gradeAt(this.route, this.routeDist);
+      if (this.session.state === "running") this.recordSample();
+    }
+    this.emit();
+  };
+
+  debugJump = (m: number) => this.debugSeek(this.routeDist + m);
+
+  /** Every 200 ms: move a running debug run along at the simulated speed and rate. */
+  private simStep() {
+    const now = performance.now();
+    const dtMs = Math.min(now - this.simLast, 1000);
+    this.simLast = now;
+    const s = this.session;
+    if (!s?.debug || s.state !== "running" || !this.following || !this.route) return;
+    s.activeMs += dtMs * (this.sim.rate - 1); // simulated time on top of real time
+    this.routeDist += (this.sim.speedKmh / 3.6) * (dtMs / 1000) * this.sim.rate;
+    if (this.routeDist >= this.route.total) void this.finishRoute();
+    this.emit();
   }
 
   // ---------- route following ----------
@@ -804,7 +887,7 @@ export class TrailRunner {
     this.recordSample();
     if (this.boss) {
       this.recordBossWin();
-    } else {
+    } else if (!this.session.debug) {
       this.savedSpot = null;
       clearSpot();
       this.recordToLibrary(true);
@@ -828,7 +911,7 @@ export class TrailRunner {
       this.lastSource = active;
     }
     const t = this.trackers[src];
-    if (this.following && this.route && active === src) {
+    if (this.following && this.route && active === src && !this.session?.debug) {
       if (distM !== undefined) {
         const d = distM * factor;
         if (t.startDist === null || d < t.startDist) t.startDist = d - this.routeDist;
@@ -904,4 +987,19 @@ export class TrailRunner {
       }
     }
   }
+}
+
+/** Debug mode from the address bar (?debug=1 turns it on, ?debug=0 off), else the stored choice. */
+function readDebugFlag(): boolean {
+  try {
+    const q = new URLSearchParams(globalThis.location?.search ?? "").get("debug");
+    if (q !== null) {
+      const on = q !== "0" && q !== "false";
+      storeDebug(on);
+      return on;
+    }
+  } catch {
+    /* no location: pre-rendering */
+  }
+  return loadDebug();
 }
