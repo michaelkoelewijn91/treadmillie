@@ -9,6 +9,7 @@ import {
   OP_START_RESUME,
   OP_STOP_PAUSE,
   STOP_PAUSE_PAUSE,
+  STOP_PAUSE_STOP,
   RESULT_NOT_PERMITTED,
   RESULT_OK,
   RESULT_TIMEOUT,
@@ -133,6 +134,11 @@ export class Treadmill {
   /** Pause the belt (FTMS Stop or Pause, "pause"). */
   pause(): Promise<boolean> {
     return this.command([OP_STOP_PAUSE, STOP_PAUSE_PAUSE], "Pause belt");
+  }
+
+  /** Stop the belt for good (FTMS Stop or Pause, "stop"). */
+  stop(): Promise<boolean> {
+    return this.command([OP_STOP_PAUSE, STOP_PAUSE_STOP], "Stop belt");
   }
 
   /** Start or resume the belt (FTMS Start or Resume). */
