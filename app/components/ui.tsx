@@ -61,6 +61,7 @@ export function Stat({
   unit,
   valueClass = "",
   size = "lg",
+  variant = "panel",
   children,
 }: {
   label: string;
@@ -69,21 +70,34 @@ export function Stat({
   unit?: string;
   valueClass?: string;
   size?: "lg" | "md";
+  /** "overlay": smaller and see-through, for laying over the full-screen run map */
+  variant?: "panel" | "overlay";
   children?: ReactNode;
 }) {
+  const overlay = variant === "overlay";
   return (
-    <section className="flex flex-col gap-1 rounded-[26px] bg-panel px-5.5 py-5">
-      <p className="m-0 flex items-center gap-2 text-[15px] font-medium text-mist">
+    <section
+      className={
+        overlay
+          ? "flex min-w-0 flex-col gap-0.5 rounded-[20px] bg-night/80 px-4 py-3 backdrop-blur-md"
+          : "flex flex-col gap-1 rounded-[26px] bg-panel px-5.5 py-5"
+      }
+    >
+      <p className={`m-0 flex items-center gap-2 font-medium text-mist ${overlay ? "text-[13px]" : "text-[15px]"}`}>
         {icon}
         {label}
       </p>
       <p
-        className={`m-0 font-extrabold tracking-[-0.03em] ${size === "lg" ? "text-[46px] leading-[1.05]" : "text-[40px] leading-[1.1]"} ${valueClass}`}
+        className={`m-0 font-extrabold tracking-[-0.03em] ${
+          overlay ? "text-[32px] leading-[1.1]" : size === "lg" ? "text-[46px] leading-[1.05]" : "text-[40px] leading-[1.1]"
+        } ${valueClass}`}
       >
         {value}
-        {unit && <span className="ml-1.5 text-lg font-medium tracking-normal text-mist">{unit}</span>}
+        {unit && (
+          <span className={`ml-1.5 font-medium tracking-normal text-mist ${overlay ? "text-sm" : "text-lg"}`}>{unit}</span>
+        )}
       </p>
-      {children && <div className="mt-auto pt-1 text-sm text-haze">{children}</div>}
+      {children && <div className={`mt-auto pt-1 text-haze ${overlay ? "text-xs" : "text-sm"}`}>{children}</div>}
     </section>
   );
 }

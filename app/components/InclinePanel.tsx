@@ -9,7 +9,18 @@ import type { Snapshot, Inclinist } from "~/lib/inclinist";
 const AHEAD_M = 1000;
 const BAR_M = 100;
 
-export function InclinePanel({ s, runner, steep }: { s: Snapshot; runner: Inclinist; steep: SteepSection | null }) {
+export function InclinePanel({
+  s,
+  runner,
+  steep,
+  overlay = false,
+}: {
+  s: Snapshot;
+  runner: Inclinist;
+  steep: SteepSection | null;
+  /** smaller and see-through, for the side of the full-screen run map */
+  overlay?: boolean;
+}) {
   const route = s.route!;
   const now = s.treadmill.inclinePct ?? s.targetIncline ?? 0;
   const routeHere = s.currentGrade ?? gradeAt(route, s.routeDist);
@@ -35,26 +46,71 @@ export function InclinePanel({ s, runner, steep }: { s: Snapshot; runner: Inclin
   return (
     <section
       aria-label="Incline"
-      className="flex min-w-0 flex-[1.1_1_560px] flex-col gap-5 rounded-[30px] bg-panel px-6.5 py-6"
+      className={
+        overlay
+          ? "flex min-w-0 flex-col gap-3.5 rounded-[24px] bg-night/80 px-5 py-4 backdrop-blur-md"
+          : "flex min-w-0 flex-[1.1_1_560px] flex-col gap-5 rounded-[30px] bg-panel px-6.5 py-6"
+      }
     >
-      <div className="flex flex-wrap items-stretch gap-6">
-        <div className="flex flex-[1_1_240px] flex-col gap-1.5">
-          <p className="text-[15px] font-medium text-mist">Treadmill incline</p>
-          <p className="text-[clamp(64px,7vw,92px)] leading-[0.92] font-extrabold tracking-[-0.04em] text-lime">
+      <div className={`flex items-stretch ${overlay ? "gap-3.5" : "flex-wrap gap-6"}`}>
+        <div className={`flex flex-col gap-1.5 ${overlay ? "w-[130px] flex-none" : "flex-[1_1_240px]"}`}>
+          <p className={`font-medium text-mist ${overlay ? "text-[13px]" : "text-[15px]"}`}>Treadmill incline</p>
+          <p
+            className={`leading-[0.92] font-extrabold tracking-[-0.04em] text-lime ${
+              overlay ? "text-[52px]" : "text-[clamp(64px,7vw,92px)]"
+            }`}
+          >
             {signed(now, 1)}
-            <span className="text-[38px]">%</span>
+            <span className={overlay ? "text-[26px]" : "text-[38px]"}>%</span>
           </p>
-          <p className="mt-1 text-sm text-haze">
-            Route under your feet: <strong className="font-bold text-white">{signed(routeHere, 1)}%</strong>
+          <p className={`mt-1 text-haze ${overlay ? "text-xs" : "text-sm"}`}>
+            {overlay ? "Route here" : "Route under your feet"}:{" "}
+            <strong className="font-bold text-white">{signed(routeHere, 1)}%</strong>
           </p>
-          <p className="text-sm text-mist">{why}</p>
-          <div className="mt-auto flex items-center gap-2.5 pt-3">
+          {/* on the map the reason is a tooltip on the auto button, to keep the panel short */}
+          {!overlay && <p className="text-sm text-mist">{why}</p>}
+          {!overlay && (
+            <InclineButtons s={s} runner={runner} step={step} canControl={canControl} why={why} />
+          )}
+        </div>
+        <SteepCard
+          steep={steep}
+          ahead={canControl && s.inclineAuto ? ahead : 0}
+          maxI={maxI}
+          scale={scale}
+          compact={overlay}
+        />
+      </div>
+      {overlay && <InclineButtons s={s} runner={runner} step={step} canControl={canControl} why={why} compact />}
+      <GradeAhead route={route} d={s.routeDist} compact={overlay} />
+    </section>
+  );
+}
+
+function InclineButtons({
+  s,
+  runner,
+  step,
+  canControl,
+  why,
+  compact = false,
+}: {
+  s: Snapshot;
+  runner: Inclinist;
+  step: number;
+  canControl: boolean;
+  why: string;
+  compact?: boolean;
+}) {
+  const round = compact ? "size-10" : "size-11.5";
+  return (
+          <div className={`flex items-center gap-2.5 ${compact ? "" : "mt-auto pt-3"}`}>
             <button
               type="button"
               aria-label={`Lower incline by ${step}%`}
               disabled={!canControl}
               onClick={() => runner.nudgeIncline(-step)}
-              className="size-11.5 flex-none cursor-pointer rounded-full bg-raised text-[22px] font-bold enabled:hover:bg-track disabled:cursor-not-allowed disabled:opacity-45"
+              className={`${round} flex-none cursor-pointer rounded-full bg-raised text-[22px] font-bold enabled:hover:bg-track disabled:cursor-not-allowed disabled:opacity-45`}
             >
               −
             </button>
@@ -63,28 +119,34 @@ export function InclinePanel({ s, runner, steep }: { s: Snapshot; runner: Inclin
               aria-pressed={s.inclineAuto}
               disabled={!canControl || s.inclineAuto}
               onClick={runner.setInclineAuto}
-              className={`inline-flex h-11.5 flex-1 items-center justify-center gap-2 rounded-full border-2 text-sm font-bold ${
+              title={compact ? why : undefined}
+              className={`inline-flex ${compact ? "h-10" : "h-11.5"} flex-1 items-center justify-center gap-2 rounded-full border-2 text-sm font-bold ${
                 s.inclineAuto ? "border-lime text-lime" : "cursor-pointer border-track text-white hover:border-peri"
               } disabled:cursor-default`}
             >
               <span className={`size-2 rounded-full ${s.inclineAuto ? "bg-lime" : "bg-flame"}`} />
-              {!canControl ? "Read-only treadmill" : s.inclineAuto ? "Auto · following route" : "Manual · back to auto"}
+              {!canControl
+                ? compact
+                  ? "Read-only"
+                  : "Read-only treadmill"
+                : s.inclineAuto
+                  ? compact
+                    ? "Auto"
+                    : "Auto · following route"
+                  : compact
+                    ? "Manual · tap for auto"
+                    : "Manual · back to auto"}
             </button>
             <button
               type="button"
               aria-label={`Raise incline by ${step}%`}
               disabled={!canControl}
               onClick={() => runner.nudgeIncline(step)}
-              className="size-11.5 flex-none cursor-pointer rounded-full bg-raised text-[22px] font-bold enabled:hover:bg-track disabled:cursor-not-allowed disabled:opacity-45"
+              className={`${round} flex-none cursor-pointer rounded-full bg-raised text-[22px] font-bold enabled:hover:bg-track disabled:cursor-not-allowed disabled:opacity-45`}
             >
               +
             </button>
           </div>
-        </div>
-        <SteepCard steep={steep} ahead={canControl && s.inclineAuto ? ahead : 0} maxI={maxI} scale={scale} />
-      </div>
-      <GradeAhead route={route} d={s.routeDist} />
-    </section>
   );
 }
 
@@ -93,11 +155,14 @@ function SteepCard({
   ahead,
   maxI,
   scale,
+  compact = false,
 }: {
   steep: SteepSection | null;
   ahead: number;
   maxI: number;
   scale: number;
+  /** no ring and fewer lines, for the run map overlay */
+  compact?: boolean;
 }) {
   const R = 46;
   const C = 2 * Math.PI * R;
@@ -105,6 +170,31 @@ function SteepCard({
   // the ring fills up as the climb gets closer: empty at 500 m, full when you're on it
   const fillFrac = steep ? 1 - Math.min(steep.inM / 500, 1) : 0;
   const capped = !!steep && steep.peak * scale > maxI;
+
+  if (compact)
+    return (
+      <div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 rounded-2xl bg-raised/70 px-3.5 py-3">
+        <p className="text-[13px] font-medium text-haze">
+          {!steep ? "Next steep climb" : onIt ? "On a steep climb" : "Next steep climb"}
+        </p>
+        {steep ? (
+          <>
+            <p className="text-[34px] leading-none font-extrabold tracking-[-0.03em] text-flame">
+              {Math.round(steep.grade)}%
+              <span className="ml-1.5 text-xs font-medium tracking-normal text-haze">avg</span>
+            </p>
+            <p className="mt-1 text-xs text-white">
+              {onIt ? `${shortDist(steep.lengthM)} left` : `In ${shortDist(steep.inM)} · ${shortDist(steep.lengthM)} long`}
+            </p>
+            <p className="text-xs text-haze">
+              Steepest {Math.round(steep.peak)}%{capped && ` · treadmill max ${signed(maxI, 0)}%`}
+            </p>
+          </>
+        ) : (
+          <p className="text-sm font-bold">None in the next km</p>
+        )}
+      </div>
+    );
 
   if (!steep)
     return (
@@ -182,7 +272,7 @@ const PLOT_H = 88; // px for the bars, split between up and down
  * The groups sit on the route's own 100 m grid and the strip slides left as
  * you run, so the bars glide towards "You" instead of jumping.
  */
-function GradeAhead({ route, d }: { route: GpxRoute; d: number }) {
+function GradeAhead({ route, d, compact = false }: { route: GpxRoute; d: number; compact?: boolean }) {
   const perBar = Math.round(BAR_M / route.step);
   const startM = Math.floor(d / BAR_M) * BAR_M;
   const count = AHEAD_M / BAR_M + 1; // one extra group slides in from the right
@@ -194,8 +284,9 @@ function GradeAhead({ route, d }: { route: GpxRoute; d: number }) {
   const up = Math.max(STEEP_GRADE + 2, ...visible);
   const down = Math.max(0, ...visible.map((g) => -g));
   const downShare = down > 0 ? Math.max(0.25, down / (up + down)) : 0;
-  const upH = PLOT_H * (1 - downShare);
-  const downH = PLOT_H * downShare;
+  const plotH = compact ? 56 : PLOT_H;
+  const upH = plotH * (1 - downShare);
+  const downH = plotH * downShare;
   const ticks = [0, 250, 500, 750, 1000];
   const labels = groups.map((_, k) => avgGrade(route, startM + k * BAR_M, startM + (k + 1) * BAR_M));
   const kmAvg = avgGrade(route, d, d + AHEAD_M);
@@ -203,12 +294,17 @@ function GradeAhead({ route, d }: { route: GpxRoute; d: number }) {
   const viewLabels = labels.slice(0, AHEAD_M / BAR_M);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className={`flex flex-col ${compact ? "gap-2" : "gap-3"}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
-        <p className="text-[15px] font-bold">
-          Grade ahead <span className="font-medium text-mist">· next 1 km averages {signed(kmAvg, 1)}%, labels per 100 m</span>
+        <p className={`font-bold ${compact ? "text-[13px]" : "text-[15px]"}`}>
+          Grade ahead{" "}
+          <span className="font-medium text-mist">
+            {compact
+              ? `· next km ${signed(kmAvg, 1)}%`
+              : `· next 1 km averages ${signed(kmAvg, 1)}%, labels per 100 m`}
+          </span>
         </p>
-        <ul className="flex flex-wrap gap-x-3.5 gap-y-1 text-xs text-haze" aria-label="Colours">
+        <ul className={`${compact ? "hidden" : "flex"} flex-wrap gap-x-3.5 gap-y-1 text-xs text-haze`} aria-label="Colours">
           {BANDS.map((b) => (
             <li key={b.label} className="inline-flex items-center gap-1.5">
               <span className={`size-2.5 rounded-sm ${b.bar}`} />
