@@ -192,7 +192,7 @@ export function RunView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
           look="run"
           padTop={50}
           padBottom={34}
-          fill="#363b86"
+          fill="var(--color-profile)"
           label={`Elevation profile; you are at ${km(pos, 1)} km of ${km(route.total, 1)} km${
             steep ? `, ${shortDist(steep.inM)} before a ${Math.round(steep.grade)}% section` : ""
           }`}

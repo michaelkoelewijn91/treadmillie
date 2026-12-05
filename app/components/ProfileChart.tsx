@@ -84,7 +84,7 @@ export function ProfileChart({
   padBottom = 20,
   look,
   fill = "var(--color-raised)",
-  doneFill = "#2c3170",
+  doneFill = "var(--color-done)",
   label,
   className = "",
   children,
@@ -146,7 +146,7 @@ export function ProfileChart({
         )}
         <path d={area(pts)} fill={fill} />
         {done.length > 1 && <path d={area(done)} fill={doneFill} />}
-        {hl.length > 1 && <path d={area(hl)} fill="#4a3a6e" />}
+        {hl.length > 1 && <path d={area(hl)} fill="var(--color-steep)" />}
 
         {look === "run" ? (
           <>

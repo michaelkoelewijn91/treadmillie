@@ -13,6 +13,11 @@
   --color-track: #3b3f8f; /* empty bars, outlines */
   --color-hill: #20265a;
   --color-dusk: #2a2460;
+  --color-panel-hi: #222862; /* hovered card */
+  --color-raised-hi: #2b3274; /* hovered inner card */
+  --color-done: #2c3170; /* run-so-far on profiles */
+  --color-profile: #363b86; /* profile fill on the run screen */
+  --color-steep: #4a3a6e; /* steep section ahead on profiles */
 
   --color-lime: #c6f432;
   --color-lime-hi: #e2ff8a;
@@ -26,6 +31,70 @@
   --color-peri: #8d93e0; /* axis and to-go lines */
   --color-warn-bg: #3a2a3a;
   --color-warn: #ffc9a6;
+}
+
+/*
+ * Time of day. An inline script in root.tsx sets <html data-sky> to night, morning
+ * or day from the local clock before first paint. Night is the theme above; the
+ * other two re-tint the same surfaces so every contrast pairing (white and lime
+ * on panels, night text on lime) still holds.
+ */
+:root[data-sky="morning"] {
+  --color-night: #1a1030;
+  --color-deep: #22163f;
+  --color-hero: #2c1c4a;
+  --color-panel: #2a1c4c;
+  --color-raised: #3a2864;
+  --color-line: #45306f;
+  --color-track: #5a3d84;
+  --color-hill: #33204f;
+  --color-dusk: #3a2460;
+  --color-panel-hi: #31215a;
+  --color-raised-hi: #42306f;
+  --color-done: #45306f;
+  --color-profile: #4e3578;
+  --color-steep: #63427f;
+  --color-mist: #c5b1d8;
+  --color-haze: #e2d3ea;
+  --color-peri: #b893d8;
+  --color-warn-bg: #4a2840;
+}
+:root[data-sky="day"] {
+  --color-night: #0d2c66;
+  --color-deep: #123676;
+  --color-hero: #1d4fa8;
+  --color-panel: #17408a;
+  --color-raised: #21509f;
+  --color-line: #2a5aab;
+  --color-track: #3a6cc0;
+  --color-hill: #1a468f;
+  --color-dusk: #23518f;
+  --color-panel-hi: #1c4995;
+  --color-raised-hi: #2858a8;
+  --color-done: #2a5aab;
+  --color-profile: #3366b8;
+  --color-steep: #4d55a6;
+  --color-mist: #b4c8ec;
+  --color-haze: #d3e0f6;
+  --color-peri: #8fb0ea;
+  --color-warn-bg: #43305f;
+}
+
+/* Pieces that only show at night, or only while it's light (morning or day). */
+.sky-morning,
+.sky-day,
+.sky-lit {
+  display: none;
+}
+[data-sky="morning"] .sky-morning,
+[data-sky="day"] .sky-day,
+[data-sky="morning"] .sky-lit,
+[data-sky="day"] .sky-lit {
+  display: revert;
+}
+[data-sky="morning"] .sky-night,
+[data-sky="day"] .sky-night {
+  display: none;
 }
 
 @layer base {
@@ -82,7 +151,7 @@
   margin: 0 20px 12px 0;
   padding: 2px 8px;
   border-radius: 8px;
-  background: rgb(15 20 51 / 0.8);
+  background: color-mix(in srgb, var(--color-night) 80%, transparent);
   color: var(--color-mist);
 }
 .trail-map.leaflet-container .leaflet-control-attribution a {
@@ -131,7 +200,7 @@
 }
 .flyover .maplibregl-ctrl.maplibregl-ctrl-attrib,
 .flyover .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact {
-  background: rgb(15 20 51 / 0.75);
+  background: color-mix(in srgb, var(--color-night) 75%, transparent);
   color: var(--color-mist);
   font-size: 11px;
 }

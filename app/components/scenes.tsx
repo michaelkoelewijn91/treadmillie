@@ -32,23 +32,35 @@ const Moon = ({ cx, cy, r, bg }: { cx: number; cy: number; r: number; bg: string
   </>
 );
 
+/** A sun with a soft glow, shown instead of the moon while it's light. */
+const Sun = ({ cx, cy, r }: { cx: number; cy: number; r: number }) => (
+  <g className="sky-lit">
+    <circle cx={cx} cy={cy} r={r * 2.2} fill="var(--color-moon)" opacity="0.12" />
+    <circle cx={cx} cy={cy} r={r * 1.5} fill="var(--color-moon)" opacity="0.18" />
+    <circle cx={cx} cy={cy} r={r} fill="var(--color-moon)" />
+  </g>
+);
+
 const SVG = "pointer-events-none absolute inset-0 size-full";
 
 /** Sky behind the run screen's route profile. */
 export function RunSky() {
   return (
     <svg aria-hidden="true" viewBox="0 0 1360 420" preserveAspectRatio="xMidYMid slice" className={SVG}>
-      <Stars />
-      <Stars
-        list={[
-          [510, 60, 1],
-          [990, 96, 1],
-          [1220, 150, 1],
-          [680, 130, 1],
-        ]}
-        opacity={0.45}
-      />
-      <Moon cx={1200} cy={84} r={40} bg="var(--color-deep)" />
+      <g className="sky-night">
+        <Stars />
+        <Stars
+          list={[
+            [510, 60, 1],
+            [990, 96, 1],
+            [1220, 150, 1],
+            [680, 130, 1],
+          ]}
+          opacity={0.45}
+        />
+        <Moon cx={1200} cy={84} r={40} bg="var(--color-deep)" />
+      </g>
+      <Sun cx={1200} cy={84} r={40} />
       <path
         d="M0 250 L120 196 L230 236 L380 166 L520 226 L640 178 L800 236 L960 186 L1100 226 L1240 176 L1360 216 L1360 420 L0 420 Z"
         fill="var(--color-hill)"
@@ -85,12 +97,13 @@ const Cloud = ({ x, y, s = 1, opacity = 0.9 }: { x: number; y: number; s?: numbe
 
 /**
  * Mountains and a dotted trail up to a lime marker, behind the setup hero.
- * Night has a moon and stars, morning a sunrise, day a blue sky with a sun.
+ * Night has a moon and stars, morning a sunrise, day a blue sky with a sun;
+ * all three are rendered and CSS shows the one for <html data-sky>.
  */
-export function SetupScene({ partOfDay = "night" }: { partOfDay?: "night" | "morning" | "day" }) {
-  if (partOfDay === "day") {
-    return (
-      <svg aria-hidden="true" viewBox="0 0 600 850" preserveAspectRatio="xMidYMax slice" className={SVG}>
+export function SetupScene() {
+  return (
+    <>
+      <svg aria-hidden="true" viewBox="0 0 600 850" preserveAspectRatio="xMidYMax slice" className={`${SVG} sky-day`}>
         <defs>
           <linearGradient id="setup-day-sky" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="#2453b3" />
@@ -114,11 +127,12 @@ export function SetupScene({ partOfDay = "night" }: { partOfDay?: "night" | "mor
         <path d={SETUP_NEAR} fill="#2f3f94" />
         <SetupTrail />
       </svg>
-    );
-  }
-  if (partOfDay === "morning") {
-    return (
-      <svg aria-hidden="true" viewBox="0 0 600 850" preserveAspectRatio="xMidYMax slice" className={SVG}>
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 600 850"
+        preserveAspectRatio="xMidYMax slice"
+        className={`${SVG} sky-morning`}
+      >
         <defs>
           <linearGradient id="setup-dawn-sky" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="var(--color-hero)" />
@@ -143,27 +157,25 @@ export function SetupScene({ partOfDay = "night" }: { partOfDay?: "night" | "mor
         <path d={SETUP_NEAR} fill="var(--color-dusk)" />
         <SetupTrail />
       </svg>
-    );
-  }
-  return (
-    <svg aria-hidden="true" viewBox="0 0 600 850" preserveAspectRatio="xMidYMax slice" className={SVG}>
-      <Stars
-        list={[
-          [420, 60, 2],
-          [520, 160, 1.6],
-          [340, 250, 1.8],
-          [80, 420, 1.5],
-          [470, 380, 2],
-          [200, 500, 1.4],
-          [560, 520, 1.6],
-          [300, 440, 1.4],
-        ]}
-      />
-      <Moon cx={480} cy={410} r={50} bg="var(--color-hero)" />
-      <path d={SETUP_FAR} fill="var(--color-raised)" />
-      <path d={SETUP_NEAR} fill="var(--color-track)" />
-      <SetupTrail />
-    </svg>
+      <svg aria-hidden="true" viewBox="0 0 600 850" preserveAspectRatio="xMidYMax slice" className={`${SVG} sky-night`}>
+        <Stars
+          list={[
+            [420, 60, 2],
+            [520, 160, 1.6],
+            [340, 250, 1.8],
+            [80, 420, 1.5],
+            [470, 380, 2],
+            [200, 500, 1.4],
+            [560, 520, 1.6],
+            [300, 440, 1.4],
+          ]}
+        />
+        <Moon cx={480} cy={410} r={50} bg="var(--color-hero)" />
+        <path d={SETUP_FAR} fill="var(--color-raised)" />
+        <path d={SETUP_NEAR} fill="var(--color-track)" />
+        <SetupTrail />
+      </svg>
+    </>
   );
 }
 
@@ -174,14 +186,20 @@ export function SunriseScene() {
       <rect x="0" y="0" width="1360" height="160" fill="var(--color-hero)" />
       <rect x="0" y="160" width="1360" height="90" fill="#4a2f6e" />
       <rect x="0" y="250" width="1360" height="170" fill="#7a3e6e" />
-      <Stars
-        list={[
-          [300, 40, 2],
-          [520, 80, 1.6],
-          [760, 30, 2],
-          [1180, 60, 1.6],
-        ]}
-      />
+      <g className="sky-day">
+        <rect x="0" y="160" width="1360" height="90" fill="#2f63bf" />
+        <rect x="0" y="250" width="1360" height="170" fill="#5d93dc" />
+      </g>
+      <g className="sky-night">
+        <Stars
+          list={[
+            [300, 40, 2],
+            [520, 80, 1.6],
+            [760, 30, 2],
+            [1180, 60, 1.6],
+          ]}
+        />
+      </g>
       <circle cx="1000" cy="330" r="110" fill="var(--color-flame)" />
       <circle cx="1000" cy="330" r="80" fill="var(--color-sunrise)" />
       <path
@@ -196,23 +214,26 @@ export function SunriseScene() {
   );
 }
 
-/** Still night, with a flag planted where you stopped. */
+/** The sky as it is now, with a flag planted where you stopped. */
 export function StoppedScene() {
   return (
     <svg aria-hidden="true" viewBox="0 0 1360 420" preserveAspectRatio="xMidYMax slice" className={SVG}>
-      <Stars
-        list={[
-          [760, 40, 2],
-          [860, 110, 1.4],
-          [960, 50, 1.8],
-          [1060, 150, 1.3],
-          [1300, 60, 1.6],
-          [700, 170, 1.2],
-          [1240, 200, 1.4],
-          [820, 220, 1],
-        ]}
-      />
-      <Moon cx={1120} cy={110} r={46} bg="var(--color-deep)" />
+      <g className="sky-night">
+        <Stars
+          list={[
+            [760, 40, 2],
+            [860, 110, 1.4],
+            [960, 50, 1.8],
+            [1060, 150, 1.3],
+            [1300, 60, 1.6],
+            [700, 170, 1.2],
+            [1240, 200, 1.4],
+            [820, 220, 1],
+          ]}
+        />
+        <Moon cx={1120} cy={110} r={46} bg="var(--color-deep)" />
+      </g>
+      <Sun cx={1120} cy={110} r={46} />
       <path
         d="M0 300 L140 240 L260 290 L400 210 L540 280 L680 230 L820 300 L960 250 L1100 290 L1240 230 L1360 270 L1360 420 L0 420 Z"
         fill="var(--color-hill)"
