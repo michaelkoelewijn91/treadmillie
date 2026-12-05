@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { distAtTime } from "~/lib/bosses";
 import { hms, km, pace, shortDist, signed } from "~/lib/format";
 import { eleAt, nextWaypoint, steepAhead, summit } from "~/lib/route-analysis";
 import type { Snapshot, TrailRunner } from "~/lib/trail-runner";
@@ -15,6 +16,7 @@ import {
 } from "./icons";
 import { zoneOf, type HrZones } from "~/lib/hr-zones";
 import { loadStage, storeStage, type StoredStage } from "~/lib/storage";
+import { BossBar } from "./Boss";
 import type { FlyoverMarker } from "./Flyover";
 import { FlyoverStage } from "./FlyoverStage";
 import { InclinePanel } from "./InclinePanel";
@@ -45,9 +47,21 @@ export function RunView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
     storeStage(st);
   };
   const is3d = stage.view === "3d";
-  // Other runners for the 3D view. The Boss climbs ghost goes here, e.g.
-  // { id: "boss", d: ghostDistM, label: "Boss", color: "var(--color-pink)" }.
-  const others: FlyoverMarker[] = [];
+  // other runners for the 3D view: the boss climb's pro ghost
+  const others: FlyoverMarker[] = s.boss
+    ? [
+        {
+          id: "ghost",
+          d: distAtTime(route, s.boss.plan.ghost, s.boss.carriedS + session.elapsedS),
+          label: "Ghost",
+          color: "#ffd34d",
+        },
+      ]
+    : [];
+  // start at the top: the start button sits at the bottom of the long setup page
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
 
   return (
     <div className="min-h-screen px-[clamp(16px,3vw,40px)] py-6">
@@ -102,6 +116,8 @@ export function RunView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
             {s.status || "Paused"}
           </p>
         )}
+
+        {s.boss && <BossBar s={s} />}
 
         {/* route stage */}
         <section

@@ -50,6 +50,8 @@ export interface StoredRoute {
   /** don't add it to the route library on reload: it's already there (or was deleted
    * there), or it's a built loop that wasn't saved */
   saved?: boolean;
+  /** the boss climb this route is, so a reload goes back to the fight */
+  bossId?: string;
 }
 export const loadStoredRoute = () => get<StoredRoute>(ROUTE_KEY);
 export const storeRoute = (r: StoredRoute | null) => set(ROUTE_KEY, r);

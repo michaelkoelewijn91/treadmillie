@@ -41,6 +41,15 @@ pnpm exec wrangler tail             # live logs from the deployed Worker
 pnpm exec wrangler deployments list # past deploys (roll back with `wrangler rollback`)
 ```
 
+### Automatic deploys
+
+`.github/workflows/deploy.yml` runs `pnpm run deploy` every time something is merged into `main` (you can also start it by hand under **Actions → Deploy to Cloudflare → Run workflow**). It needs two repository secrets under **Settings → Secrets and variables → Actions**:
+
+- `CLOUDFLARE_API_TOKEN`: in the Cloudflare dashboard, **My Profile → API Tokens → Create Token**, pick the **Edit Cloudflare Workers** template, set **Account Resources** to your account and **Zone Resources** to *All zones* (or a single zone if you use a custom domain), then create it and copy the token.
+- `CLOUDFLARE_ACCOUNT_ID`: shown on the Workers & Pages overview in the dashboard, or via `pnpm exec wrangler whoami`.
+
+Worker secrets set with `wrangler secret put` live in Cloudflare and are kept across deploys, so the workflow never needs them.
+
 To use your own domain, add it under the Worker's **Settings → Domains & Routes** in the Cloudflare dashboard, or add a `routes` entry to `wrangler.jsonc`. Secrets for future endpoints go in with `pnpm exec wrangler secret put NAME` (and in `.dev.vars` locally, which is git-ignored). After changing bindings in `wrangler.jsonc`, run `pnpm cf-typegen` to refresh the Worker's `Env` type.
 
 Keep browser-only code (Web Bluetooth, `localStorage`, anything in `app/`) out of `worker/`: it runs on the Workers runtime, not in the browser.
@@ -75,7 +84,7 @@ The run screen's route stage has a **Profile / 3D** switch. 3D flies a camera al
 - **Cameras:** *Chase* sits about 230 m behind and 110 m above you, heading for a point 100 m on along the route. *Top* looks straight down, heading up. *Peak* pulls back and higher and aims at the top of the next climb, keeping you in view. Distance is extrapolated at your speed between the once-a-second readings and eased every frame, as are heading, height and tilt, so the camera glides instead of jumping.
 - **No keys, no accounts.** Terrain: Mapzen's [Terrarium elevation tiles](https://registry.opendata.aws/terrain-tiles) on AWS Open Data. *Map* and *Night*: [OpenFreeMap](https://openfreemap.org) (OpenStreetMap data, no request limits). *Satellite*: [EOX Sentinel-2 cloudless](https://s2maps.eu) (10 m imagery, free for non-commercial use with attribution, so fine for a personal app; check the licence before any commercial use).
 - **Phones** get *Lite* by default (screens up to 640 px wide): terrain tiles stop at zoom 12, no hillshade or 3D buildings, 1× pixels and 30 fps. The HD/Lite button overrides it.
-- **Other runners:** `Flyover` takes `markers` (`{ id, d, label, color }`, `d` in metres along the route) and glides each one like your own dot. `RunView` passes an empty list for now, ready for the Boss climbs ghost.
+- **Other runners:** `Flyover` takes `markers` (`{ id, d, label, color }`, `d` in metres along the route) and glides each one like your own dot. On a boss climb, `RunView` passes the pro ghost as a gold dot.
 
 The choices (view, camera, map, detail) are kept in `localStorage`.
 
@@ -99,6 +108,15 @@ pnpm run deploy
 
 The button stays hidden until both secrets are set. Changing the client secret signs everyone out (the cookie key comes from it). Notes from Strava's current API rules: Standard-tier API apps need the developer to have a Strava subscription, and a new app is limited to one connected athlete (you), which is all this needs.
 
+## Boss climbs
+
+**Boss climbs** on the setup screen opens five towers of famous real climbs: The Classics (Cauberg, Muur, Mur de Huy, La Redoute), French Alps & Provence, Pyrenees, Dolomites & Italian Alps and Skyrunning (vertical kilometres and Zegama). Each tower is a ladder from easiest to hardest: beat a floor to open the next one, and clear the Classics to open the mountain towers.
+
+- **The climb:** its start, top (and any via points) are in `app/lib/bosses.ts`. The first time you pick one, the Worker's `POST /api/climb` (`worker/climb.ts`) asks openrouteservice for the road or trail between them with elevation; the GPX is then kept on the device. A route that comes out much longer, shorter, flatter or steeper than the climb's published figures is rejected, which means its points need fixing. Needs the same `ORS_API_KEY` as the builder, so test with `pnpm preview`.
+- **The fight:** a health bar that drains with the climbing done, "attacks" (the steepest stretches, found from the profile) announced 400 m ahead, and checkpoints at landmarks. Stop after a checkpoint and you can resume from it later, with the clock as it was there.
+- **Ranks:** bronze for reaching the top, silver for beating a target time, gold for beating the pro ghost. Both times are worked out from the climb's real grades with Minetti's cost of running uphill: the ghost is a strong trail runner (15 km/h on the flat), the target a solid club runner (10.9 km/h). Tune `GHOST_FLAT_KMH` and `SILVER_FLAT_KMH` in `bosses.ts`. Progress follows the normal distance source (watch or treadmill), and there's no compensation for a treadmill's max incline.
+- **Kept on the device:** every attempt, the best time and the saved checkpoint, in the same IndexedDB as the route library (`app/lib/boss-store.ts`). The recap shows the rank and can share the climb to Strava as "Boss climb: …".
+
 ## What it does
 
 1. **Setup**: load a GPX file, link the treadmill and (optionally) a Garmin watch, and tune the incline settings. The route card shows the profile, aid stations (GPX waypoints on the track) and a warning when parts of the route will be capped at your min/max incline. The last route and your settings are remembered.
@@ -119,6 +137,8 @@ app/
     trail-runner.ts   The app's behaviour and run session as a framework-free store
     storage.ts        localStorage: last route, settings, saved spot
     library.ts        Route library in IndexedDB: routes, run stats, export/import
+    bosses.ts         Boss climbs: towers, ghost/target model, attacks, checkpoints
+    boss-store.ts     Boss progress and fetched climbs in IndexedDB
     gpx-write.ts      GPX text from [lat, lon, ele] points
     tcx.ts            TCX activity file from a run's samples, on the route's real track
     strava.ts         /api/strava client: connect popup, upload, status polling
@@ -132,6 +152,7 @@ app/
   app.css             Tailwind theme: the "night stage" palette
 worker/index.ts       Cloudflare Worker: handles /api/* only, the SPA is static assets
 worker/route.ts       /api/route: openrouteservice round trip with elevation
+worker/climb.ts       /api/climb: point-to-point climb route with elevation
 worker/strava.ts      /api/strava/*: OAuth, encrypted token cookie with refresh, uploads
 wrangler.jsonc        Cloudflare Workers config
 ```

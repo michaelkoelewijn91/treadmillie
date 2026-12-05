@@ -6,6 +6,7 @@
 // Keep browser-only code (Web Bluetooth, localStorage, app/*) out of this
 // folder: it runs on the Workers runtime, not in the browser.
 
+import { climbRoute } from "./climb";
 import { generateRoute, RouteError } from "./route";
 import { handleStrava, type StravaSecrets } from "./strava";
 
@@ -20,12 +21,12 @@ export default {
       return Response.json({ ok: true });
     }
 
-    if (url.pathname === "/api/route") {
+    if (url.pathname === "/api/route" || url.pathname === "/api/climb") {
       if (request.method !== "POST") return Response.json({ error: "Use POST" }, { status: 405 });
       const key = (env as Env & Secrets).ORS_API_KEY;
       if (!key) {
         return Response.json(
-          { error: "The route builder isn't set up yet: the server has no ORS_API_KEY." },
+          { error: "Routing isn't set up yet: the server has no ORS_API_KEY." },
           { status: 503 },
         );
       }
@@ -36,7 +37,9 @@ export default {
         return Response.json({ error: "Send JSON" }, { status: 400 });
       }
       try {
-        return Response.json(await generateRoute(body, key));
+        return Response.json(
+          url.pathname === "/api/climb" ? await climbRoute(body, key) : await generateRoute(body, key),
+        );
       } catch (err) {
         if (err instanceof RouteError) return Response.json({ error: err.message }, { status: err.status });
         console.error(err);
