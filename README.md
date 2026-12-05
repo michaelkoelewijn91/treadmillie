@@ -77,6 +77,17 @@ Every GPX you load is saved in the **Route library**, and so is a builder loop w
 
 The library lives in this browser's IndexedDB (`app/lib/library.ts`: route details and GPX text in separate stores), so it stays on one device. **Export** saves the whole library, GPX files and runs included, to one JSON file; **Import** merges such a file into the library on another device (same routes are matched by their GPX content, and their runs and stars are merged).
 
+## 3D flyover
+
+The run screen's route stage has a **Profile / 3D** switch. 3D flies a camera along the route on real terrain, with [MapLibre GL JS](https://maplibre.org) (`app/components/Flyover.tsx`, geometry and smoothing in `app/lib/flyover.ts`). It is only a picture: distance still comes from the run's source (the Garmin watch over RSC when linked, otherwise the treadmill) and the incline still follows the GPX heights.
+
+- **Cameras:** *Chase* sits about 230 m behind and 110 m above you, heading for a point 100 m on along the route. *Top* looks straight down, heading up. *Peak* pulls back and higher and aims at the top of the next climb, keeping you in view. Distance is extrapolated at your speed between the once-a-second readings and eased every frame, as are heading, height and tilt, so the camera glides instead of jumping.
+- **No keys, no accounts.** Terrain: Mapzen's [Terrarium elevation tiles](https://registry.opendata.aws/terrain-tiles) on AWS Open Data. *Map* and *Night*: [OpenFreeMap](https://openfreemap.org) (OpenStreetMap data, no request limits). *Satellite*: [EOX Sentinel-2 cloudless](https://s2maps.eu) (10 m imagery, free for non-commercial use with attribution, so fine for a personal app; check the licence before any commercial use).
+- **Phones** get *Lite* by default (screens up to 640 px wide): terrain tiles stop at zoom 12, no hillshade or 3D buildings, 1× pixels and 30 fps. The HD/Lite button overrides it.
+- **Other runners:** `Flyover` takes `markers` (`{ id, d, label, color }`, `d` in metres along the route) and glides each one like your own dot. On a boss climb, `RunView` passes the pro ghost as a gold dot.
+
+The choices (view, camera, map, detail) are kept in `localStorage`.
+
 ## Share to Strava
 
 The recap screen has **Share to Strava**. It uploads the run as a **Virtual Run** on the real route: every second of the run becomes a point on the GPX track at the distance you'd reached, with the route's elevation, your heart rate, speed and (from a watch) cadence. A run that stopped early, or was resumed part way, only covers the stretch you actually ran. Strava gets a TCX file (`app/lib/tcx.ts`), gzipped, through the Worker (`worker/strava.ts`).
@@ -132,9 +143,10 @@ app/
     tcx.ts            TCX activity file from a run's samples, on the route's real track
     strava.ts         /api/strava client: connect popup, upload, status polling
     route-builder.ts  /api/route client, place search, GPX download
+    flyover.ts        3D flyover geometry: bearings, offsets, next peak, distance smoothing
     format.ts, bluetooth.ts
   hooks/useTrailRunner.ts   useSyncExternalStore binding + 1 s loop
-  components/         SetupView, RouteLibrary (button + modal), RunView, SummaryView, ShareToStrava, ProfileChart (SVG), scenes, ui, icons
+  components/         SetupView, RouteLibrary (button + modal), RunView, Flyover + FlyoverStage (3D view), SummaryView, ShareToStrava, ProfileChart (SVG), scenes, ui, icons
   routes/home.tsx     Picks the screen from the run session
   routes/builder.tsx  Route builder (BuilderView + RouteMap)
   app.css             Tailwind theme: the "night stage" palette

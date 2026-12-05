@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { distAtTime } from "~/lib/bosses";
 import { hms, km, pace, shortDist, signed } from "~/lib/format";
 import { eleAt, nextWaypoint, steepAhead, summit } from "~/lib/route-analysis";
 import type { Snapshot, TrailRunner } from "~/lib/trail-runner";
@@ -14,7 +15,10 @@ import {
   WatchIcon,
 } from "./icons";
 import { zoneOf, type HrZones } from "~/lib/hr-zones";
+import { loadStage, storeStage, type StoredStage } from "~/lib/storage";
 import { BossBar } from "./Boss";
+import type { FlyoverMarker } from "./Flyover";
+import { FlyoverStage } from "./FlyoverStage";
 import { InclinePanel } from "./InclinePanel";
 import { gridSteps, ProfileChart } from "./ProfileChart";
 import { RunSky } from "./scenes";
@@ -37,6 +41,23 @@ export function RunView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
   const steep = steepAhead(route, pos);
   const top = summit(route);
   const progress = Math.min(pos / route.total, 1);
+  const [stage, setStageState] = useState(loadStage);
+  const setStage = (st: StoredStage) => {
+    setStageState(st);
+    storeStage(st);
+  };
+  const is3d = stage.view === "3d";
+  // other runners for the 3D view: the boss climb's pro ghost
+  const others: FlyoverMarker[] = s.boss
+    ? [
+        {
+          id: "ghost",
+          d: distAtTime(route, s.boss.plan.ghost, s.boss.carriedS + session.elapsedS),
+          label: "Ghost",
+          color: "#ffd34d",
+        },
+      ]
+    : [];
   // start at the top: the start button sits at the bottom of the long setup page
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -99,9 +120,24 @@ export function RunView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
         {s.boss && <BossBar s={s} />}
 
         {/* route stage */}
-        <section aria-label="Route" className="relative h-[420px] overflow-hidden rounded-[32px] bg-deep">
-          <RunSky />
-          <div className="absolute top-6.5 left-8 z-[2]">
+        <section
+          aria-label="Route"
+          className={`relative overflow-hidden rounded-[32px] bg-deep ${is3d ? "h-[clamp(460px,64vh,640px)]" : "h-[420px]"}`}
+        >
+          {is3d ? (
+            <FlyoverStage
+              route={route}
+              posM={pos}
+              speedKmh={s.speedKmh}
+              moving={!paused}
+              stage={stage}
+              onStage={setStage}
+              markers={others}
+            />
+          ) : (
+            <RunSky />
+          )}
+          <div className="pointer-events-none absolute top-6.5 left-6 z-[2] sm:left-8">
             <p className="text-[15px] font-medium text-mist">{paused ? "Paused at" : "Elapsed"}</p>
             <p className="text-[clamp(56px,7vw,88px)] leading-none font-extrabold tracking-[-0.035em]">
               {hms(session.elapsedS)}
@@ -110,7 +146,25 @@ export function RunView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
               {finishS ? `Finish ≈ ${hms(finishS)} at this pace` : "Finish time shows after a minute"}
             </p>
           </div>
-          <div className="absolute top-7 right-7 z-[2] hidden gap-2.5 sm:flex">
+          <div className="absolute top-6 right-5 z-[3] flex flex-col items-end gap-2.5 sm:top-7 sm:right-7">
+            <div role="radiogroup" aria-label="Route view" className="flex rounded-full bg-night/85 p-1">
+              {(["profile", "3d"] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="radio"
+                  aria-checked={stage.view === v}
+                  onClick={() => setStage({ ...stage, view: v })}
+                  className={`h-8 cursor-pointer rounded-full px-3.5 text-[13px] font-semibold transition-colors ${
+                    stage.view === v ? "bg-lime text-night" : "text-haze hover:text-white"
+                  }`}
+                >
+                  {v === "3d" ? "3D" : "Profile"}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="absolute top-[76px] right-7 z-[2] hidden gap-2.5 sm:flex">
             <span className="rounded-2xl bg-night px-3.5 py-2.5 text-sm text-mist">
               Elevation <strong className="font-bold text-white">{Math.round(eleAt(route, pos))} m</strong>
             </span>
@@ -121,88 +175,93 @@ export function RunView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
             )}
           </div>
 
-          <div className="absolute inset-x-0 bottom-0 h-[270px]">
-            <div className="absolute inset-x-0 top-0 bottom-[30px]">
-              <ProfileChart
-                route={route}
-                posM={pos}
-                highlight={steep ? [pos, pos + steep.inM + steep.lengthM] : null}
-                grid
-                look="run"
-                padTop={50}
-                padBottom={34}
-                fill="#363b86"
-                label={`Elevation profile; you are at ${km(pos, 1)} km of ${km(route.total, 1)} km${
-                  steep ? `, ${shortDist(steep.inM)} before a ${Math.round(steep.grade)}% section` : ""
-                }`}
-                className="h-full"
-              >
-                {(geo) => {
-                  const youTop = geo.top(eleAt(route, pos));
-                  const youLeft = geo.left(pos);
-                  return (
-                    <>
-                      {gridSteps(geo.lo, geo.hi).map((v) => (
+          {!is3d && (
+            <div className="absolute inset-x-0 bottom-0 h-[270px]">
+              <div className="absolute inset-x-0 top-0 bottom-[30px]">
+                <ProfileChart
+                  route={route}
+                  posM={pos}
+                  highlight={steep ? [pos, pos + steep.inM + steep.lengthM] : null}
+                  grid
+                  look="run"
+                  padTop={50}
+                  padBottom={34}
+                  fill="#363b86"
+                  label={`Elevation profile; you are at ${km(pos, 1)} km of ${km(route.total, 1)} km${
+                    steep ? `, ${shortDist(steep.inM)} before a ${Math.round(steep.grade)}% section` : ""
+                  }`}
+                  className="h-full"
+                >
+                  {(geo) => {
+                    const youTop = geo.top(eleAt(route, pos));
+                    const youLeft = geo.left(pos);
+                    return (
+                      <>
+                        {gridSteps(geo.lo, geo.hi).map((v) => (
+                          <span
+                            key={v}
+                            className="absolute left-2.5 -translate-y-1/2 text-xs text-peri"
+                            style={{ top: `${geo.top(v)}%` }}
+                          >
+                            {v} m
+                          </span>
+                        ))}
+                        {route.waypoints.map((w) => (
+                          <span
+                            key={`${w.name}-${w.d}`}
+                            className="absolute bottom-2 -translate-x-1/2 rounded-full bg-night px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-haze"
+                            style={{ left: `${clampPct(geo.left(w.d))}%` }}
+                          >
+                            {w.name} · {km(w.d, 0)} km
+                          </span>
+                        ))}
+                        {Math.abs(top.d - pos) > route.total * 0.06 && (
+                          <span
+                            className="absolute -translate-x-1/2 -translate-y-[140%] text-[13px] font-semibold whitespace-nowrap text-haze"
+                            style={{
+                              left: `${clampPct(geo.left(top.d))}%`,
+                              top: `${geo.top(top.ele)}%`,
+                            }}
+                          >
+                            ▲ {Math.round(top.ele)} m
+                          </span>
+                        )}
+                        <div
+                          className="absolute size-6.5 -translate-1/2 rounded-full border-6 border-night bg-lime"
+                          style={{ left: `${youLeft}%`, top: `${youTop}%` }}
+                        />
                         <span
-                          key={v}
-                          className="absolute left-2.5 -translate-y-1/2 text-xs text-peri"
-                          style={{ top: `${geo.top(v)}%` }}
-                        >
-                          {v} m
-                        </span>
-                      ))}
-                      {route.waypoints.map((w) => (
-                        <span
-                          key={`${w.name}-${w.d}`}
-                          className="absolute bottom-2 -translate-x-1/2 rounded-full bg-night px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-haze"
-                          style={{ left: `${clampPct(geo.left(w.d))}%` }}
-                        >
-                          {w.name} · {km(w.d, 0)} km
-                        </span>
-                      ))}
-                      {Math.abs(top.d - pos) > route.total * 0.06 && (
-                        <span
-                          className="absolute -translate-x-1/2 -translate-y-[140%] text-[13px] font-semibold whitespace-nowrap text-haze"
-                          style={{ left: `${clampPct(geo.left(top.d))}%`, top: `${geo.top(top.ele)}%` }}
-                        >
-                          ▲ {Math.round(top.ele)} m
-                        </span>
-                      )}
-                      <div
-                        className="absolute size-6.5 -translate-1/2 rounded-full border-6 border-night bg-lime"
-                        style={{ left: `${youLeft}%`, top: `${youTop}%` }}
-                      />
-                      <span
-                        className="absolute rounded-full bg-lime px-3 py-1.5 text-[13px] font-bold whitespace-nowrap text-night"
-                        style={{
-                          left: `${youLeft}%`,
-                          top: `${youTop}%`,
-                          transform: `translate(${anchorX(youLeft)}, -175%)`,
-                        }}
-                      >
-                        You · {km(pos)} km
-                      </span>
-                      {steep && (
-                        <span
-                          className="absolute rounded-full bg-flame px-3 py-1.5 text-[13px] font-bold whitespace-nowrap text-night"
+                          className="absolute rounded-full bg-lime px-3 py-1.5 text-[13px] font-bold whitespace-nowrap text-night"
                           style={{
-                            left: `${clampPct(geo.left(pos + steep.inM))}%`,
-                            top: `${Math.max(youTop - 10, 12)}%`,
-                            transform: "translate(-20%, -230%)",
+                            left: `${youLeft}%`,
+                            top: `${youTop}%`,
+                            transform: `translate(${anchorX(youLeft)}, -175%)`,
                           }}
                         >
-                          {steep.inM < 10
-                            ? `${Math.round(steep.grade)}% now`
-                            : `${Math.round(steep.grade)}% in ${shortDist(steep.inM)}`}
+                          You · {km(pos)} km
                         </span>
-                      )}
-                    </>
-                  );
-                }}
-              </ProfileChart>
+                        {steep && (
+                          <span
+                            className="absolute rounded-full bg-flame px-3 py-1.5 text-[13px] font-bold whitespace-nowrap text-night"
+                            style={{
+                              left: `${clampPct(geo.left(pos + steep.inM))}%`,
+                              top: `${Math.max(youTop - 10, 12)}%`,
+                              transform: "translate(-20%, -230%)",
+                            }}
+                          >
+                            {steep.inM < 10
+                              ? `${Math.round(steep.grade)}% now`
+                              : `${Math.round(steep.grade)}% in ${shortDist(steep.inM)}`}
+                          </span>
+                        )}
+                      </>
+                    );
+                  }}
+                </ProfileChart>
+              </div>
+              <RunAxis totalM={route.total} />
             </div>
-            <RunAxis totalM={route.total} />
-          </div>
+          )}
         </section>
 
         <div className="flex flex-wrap gap-4.5">
