@@ -23,7 +23,20 @@ type Phase =
 const shared = new Map<string, string>();
 
 /** "Share to Strava" on the recap: uploads the part of the route you ran as a Virtual Run. */
-export function ShareToStrava({ route, session, posM }: { route: GpxRoute; session: Session; posM: number }) {
+export function ShareToStrava({
+  route,
+  session,
+  posM,
+  title,
+  description,
+}: {
+  route: GpxRoute;
+  session: Session;
+  posM: number;
+  /** the activity's name and description, if not the plain route ones (a boss climb) */
+  title?: string;
+  description?: string;
+}) {
   const externalId = `trailrunner-${session.startedAt}-${Math.round(session.startDist)}`;
   const [status, setStatus] = useState<StravaStatus | null>(null);
   const [phase, setPhase] = useState<Phase>(() => {
@@ -63,8 +76,8 @@ export function ShareToStrava({ route, session, posM }: { route: GpxRoute; sessi
           kcal: session.kcal,
         },
         {
-          name: route.name,
-          description: describe(route, session, posM, finished),
+          name: title ?? route.name,
+          description: description ?? describe(route, session, posM, finished),
           externalId,
         },
         (msg) => setPhase({ kind: "busy", msg }),
