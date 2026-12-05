@@ -3,6 +3,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import type {
   CameraOptions,
+  ExpressionSpecification,
   LayerSpecification,
   Map as MlMap,
   Marker,
@@ -14,6 +15,7 @@ import {
   angleDiff,
   bearingTo,
   easeAngle,
+  gradeGradient,
   follow,
   lineBetween,
   lngLatAt,
@@ -101,6 +103,8 @@ const styleSource = (imagery: FlyoverImagery) => `${OFM}${imagery === "night" ? 
 interface Lines {
   route: GeoJSON.Feature;
   done: GeoJSON.Feature;
+  /** `line-gradient` colouring the route by grade, as the Grade ahead chart does */
+  colors: ExpressionSpecification;
 }
 const lineFeature = (coords: [number, number][]): GeoJSON.Feature => ({
   type: "Feature",
@@ -166,7 +170,8 @@ function withFlyover(style: StyleSpecification, lines: Lines, { lite, imagery, r
   const sources: Record<string, SourceSpecification> = {
     ...style.sources,
     "fly-dem": dem(),
-    "fly-route": { type: "geojson", data: lines.route },
+    // lineMetrics: a gradient along the line needs `line-progress`
+    "fly-route": { type: "geojson", data: lines.route, lineMetrics: true },
     "fly-done": { type: "geojson", data: lines.done },
   };
   // 3D buildings are lovely but heavy, and mostly hide the trail
@@ -190,7 +195,7 @@ function withFlyover(style: StyleSpecification, lines: Lines, { lite, imagery, r
       source: "fly-route",
       layout: round,
       paint: {
-        "line-color": LIME,
+        "line-gradient": lines.colors,
         "line-width": 14,
         "line-opacity": 0.22,
         "line-blur": 4,
@@ -201,14 +206,15 @@ function withFlyover(style: StyleSpecification, lines: Lines, { lite, imagery, r
       type: "line",
       source: "fly-route",
       layout: round,
-      paint: { "line-color": LIME, "line-width": 5 },
+      paint: { "line-gradient": lines.colors, "line-width": 5 },
     },
     {
       id: "fly-done",
       type: "line",
       source: "fly-done",
       layout: round,
-      paint: { "line-color": "#8d93e0", "line-width": 5 },
+      // dark, so it can't be mistaken for the downhill blue ahead
+      paint: { "line-color": "#262c66", "line-width": 5, "line-opacity": 0.9 },
     },
   ];
   return {
@@ -286,6 +292,7 @@ export function Flyover(props: Props) {
       const lines: Lines = {
         route: lineFeature(lineBetween(route, 0, route.total)),
         done: lineFeature(lineBetween(route, 0, live.current.distM)),
+        colors: gradeGradient(route) as ExpressionSpecification,
       };
       let map: MlMap;
       try {
@@ -489,6 +496,7 @@ export function Flyover(props: Props) {
           {
             route: lineFeature(lineBetween(route, 0, route.total)),
             done: lineFeature(lineBetween(route, 0, live.current.distM)),
+            colors: gradeGradient(route) as ExpressionSpecification,
           },
           { lite, imagery, relief: live.current.relief },
         ),

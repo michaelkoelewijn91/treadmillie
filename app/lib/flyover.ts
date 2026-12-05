@@ -1,5 +1,5 @@
 import { positionAt, type GpxRoute } from "./gpx";
-import { eleAt, findClimbs } from "./route-analysis";
+import { eleAt, findClimbs, STEEP_GRADE } from "./route-analysis";
 
 // Pure helpers for the 3D flyover: geometry on the route and the smoothing
 // that turns 1-second sensor updates into a gliding camera. No browser APIs.
@@ -115,4 +115,41 @@ export function lineBetween(route: GpxRoute, a: number, b: number): [number, num
   const end = lngLatAt(route, b);
   out.push([end.lng, end.lat]);
   return out;
+}
+
+/**
+ * Route colours by grade, the same bands as the Grade ahead chart: orange
+ * for steep, lime for a climb, peri-blue downhill. Flat is a pale grey-blue
+ * here (the chart's dark empty-bar colour would vanish on the Night map).
+ */
+export const GRADE_BANDS = [
+  { min: STEEP_GRADE, color: "#ff8a3d" },
+  { min: 3, color: "#c6f432" },
+  { min: -2, color: "#c9cdeb" },
+  { min: -Infinity, color: "#8d93e0" },
+] as const;
+
+export const gradeColor = (g: number) => GRADE_BANDS.find((b) => g >= b.min)!.color;
+
+/**
+ * A MapLibre `line-gradient` for the whole route, coloured by grade in hard
+ * bands. The source needs `lineMetrics: true`. A `step` (not `interpolate`)
+ * also makes MapLibre size the colour ramp to the line, so 10 m bits stay
+ * sharp on a long route. `line-progress` runs 0–1 over the line's length;
+ * over a route's few kilometres that matches metres along it closely.
+ */
+export function gradeGradient(route: GpxRoute): unknown[] {
+  const total = Math.max(route.total, 1);
+  const n = route.grade.length;
+  let last = gradeColor(route.grade[0] ?? 0);
+  const expr: unknown[] = ["step", ["line-progress"], last];
+  for (let i = 1; i < n; i++) {
+    const c = gradeColor(route.grade[i]);
+    if (c === last) continue;
+    const at = (i * route.step) / total;
+    if (at >= 1) break;
+    expr.push(at, c);
+    last = c;
+  }
+  return expr;
 }
