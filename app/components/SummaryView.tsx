@@ -8,6 +8,9 @@ import { StoppedScene, SunriseScene } from "./scenes";
 import { anchorX } from "./RunView";
 import { ShareToStrava } from "./ShareToStrava";
 import { btn } from "./ui";
+import { bossHealth } from "~/lib/bosses";
+import { clock, RANK_STYLE, RankPill } from "./Boss";
+import { MountainIcon } from "./icons";
 import { usePartOfDay } from "./usePartOfDay";
 
 const CLIMB_COLORS = ["bg-lime", "bg-flame", "bg-pink"];
@@ -31,6 +34,9 @@ export function SummaryView({ s, runner }: { s: Snapshot; runner: TrailRunner })
   const leftUp = ascentBetween(route, pos, route.total);
   const ahead = climbs.filter((c) => c.endM > pos);
   const canResume = s.treadmillCanControl || s.watchConnected;
+  const boss = s.boss;
+  const result = boss?.result ?? null;
+  const share = boss ? bossShareText(s) : null;
 
   return (
     <div className="min-h-screen px-[clamp(16px,3vw,40px)] py-6.5">
@@ -39,6 +45,9 @@ export function SummaryView({ s, runner }: { s: Snapshot; runner: TrailRunner })
           className={`relative min-h-[340px] overflow-hidden rounded-[32px] p-10 ${finished ? "bg-dusk" : "bg-deep"}`}
         >
           {finished ? <SunriseScene /> : <StoppedScene />}
+          {boss ? (
+            <BossHero s={s} />
+          ) : (
           <div className="relative max-w-[660px]">
             <p className="text-base font-medium text-haze">
               {route.name} · {finished ? "finished" : "stopped early"}
@@ -65,6 +74,7 @@ export function SummaryView({ s, runner }: { s: Snapshot; runner: TrailRunner })
                   }% of the climbing. Your spot is saved, so you can pick it up later.`}
             </p>
           </div>
+          )}
         </section>
 
         <section aria-label="Run recap" className="flex flex-col gap-3 rounded-[28px] bg-panel px-6 py-5.5">
@@ -155,7 +165,7 @@ export function SummaryView({ s, runner }: { s: Snapshot; runner: TrailRunner })
               </>
             )}
             <div className="mt-auto flex flex-wrap gap-2.5 pt-2">
-              {!finished && (
+              {!finished && !boss && (
                 <button
                   type="button"
                   disabled={!canResume}
@@ -166,13 +176,40 @@ export function SummaryView({ s, runner }: { s: Snapshot; runner: TrailRunner })
                   Resume from {km(pos, 1)} km
                 </button>
               )}
-              <ShareToStrava route={route} session={session} posM={pos} />
+              {boss && !finished && result?.kind === "stopped" && result.checkpoint && (
+                <button
+                  type="button"
+                  disabled={!canResume}
+                  onClick={() => runner.startBossRun(true)}
+                  className={`${btn.primary} h-13.5 flex-[1_1_100%] text-base`}
+                >
+                  <PlayIcon size={16} />
+                  Resume from {result.checkpoint.name}
+                </button>
+              )}
+              {boss && (
+                <button
+                  type="button"
+                  disabled={!canResume}
+                  onClick={() => runner.startBossRun(false)}
+                  className={`${btn.outline} h-13.5 flex-[1_1_100%] text-base`}
+                >
+                  {finished ? "Rematch" : "Start again from the bottom"}
+                </button>
+              )}
+              <ShareToStrava
+                route={route}
+                session={session}
+                posM={pos}
+                title={share?.title}
+                description={share?.description}
+              />
               <button
                 type="button"
                 onClick={runner.closeSummary}
                 className={`${finished ? btn.primary : btn.outline} h-13.5 flex-[1_1_160px] text-base`}
               >
-                Plan the next run
+                {boss ? "Back to setup" : "Plan the next run"}
               </button>
             </div>
             {!finished && !canResume && (
@@ -238,4 +275,79 @@ function ClimbList({ climbs, samples, timed }: { climbs: Climb[]; samples: Sampl
       })}
     </ul>
   );
+}
+
+/** The recap's hero for a boss fight: defeated with a rank, or still standing. */
+function BossHero({ s }: { s: Snapshot }) {
+  const boss = s.boss!;
+  const route = s.route!;
+  const { def, plan, result } = boss;
+  const pos = Math.min(s.routeDist, route.total);
+  if (result?.kind === "defeated") {
+    const newBest = result.prevBestS === null || result.timeS < result.prevBestS;
+    return (
+      <div className="relative max-w-[720px]">
+        <p className="flex items-center gap-2 text-base font-medium text-haze">
+          <MountainIcon size={18} className="text-flame" />
+          {def.name} · boss defeated
+        </p>
+        <h1 className="mt-2.5 text-[clamp(44px,6vw,68px)] leading-[0.98] font-extrabold tracking-[-0.035em]">
+          {def.name} is down.
+          <br />
+          <span style={{ color: RANK_STYLE[result.rank].color }}>{RANK_STYLE[result.rank].label} rank.</span>
+        </h1>
+        <p className="mt-4 text-[19px] text-[#e4e6f7]">
+          {clock(result.timeS)} to the top
+          {boss.fromCheckpoint ? " (with a checkpoint stop)" : ""}.{" "}
+          {result.rank === "gold"
+            ? `You beat the pro ghost's ${clock(plan.ghostS)}.`
+            : result.rank === "silver"
+              ? `Under the ${clock(plan.silverS)} target. The ghost did ${clock(plan.ghostS)}.`
+              : `Silver needs ${clock(plan.silverS)}, gold ${clock(plan.ghostS)}.`}{" "}
+          {result.prevBestS === null
+            ? "First time up."
+            : newBest
+              ? `New best, ${clock(result.prevBestS - result.timeS)} faster than before.`
+              : `Your best is still ${clock(result.prevBestS)}.`}
+        </p>
+        <div className="mt-5 flex flex-wrap gap-2.5">
+          <RankPill rank={result.rank} className="px-3.5 py-1.5 text-sm" />
+        </div>
+      </div>
+    );
+  }
+  const cp = result?.kind === "stopped" ? result.checkpoint : null;
+  return (
+    <div className="relative max-w-[720px]">
+      <p className="flex items-center gap-2 text-base font-medium text-haze">
+        <MountainIcon size={18} className="text-flame" />
+        {def.name} · still standing
+      </p>
+      <h1 className="mt-2.5 text-[clamp(44px,6vw,68px)] leading-[0.98] font-extrabold tracking-[-0.035em]">
+        {Math.round(bossHealth(route, pos) * 100)}% HP left.
+        <br />
+        <span className="text-lime">It's not over.</span>
+      </h1>
+      <p className="mt-4 text-[19px] text-[#e4e6f7]">
+        {cp
+          ? `Checkpoint saved at ${cp.name} (${km(cp.m, 1)} km, ${clock(cp.s)} on the clock). Pick the fight up from there, clock included.`
+          : `You stopped at ${km(pos, 1)} km, before the first checkpoint, so the next fight starts at the bottom.`}
+      </p>
+    </div>
+  );
+}
+
+function bossShareText(s: Snapshot): { title: string; description: string } {
+  const boss = s.boss!;
+  const r = boss.result;
+  const title = `Boss climb: ${boss.def.name}`;
+  if (r?.kind === "defeated")
+    return {
+      title,
+      description: `Beat the ${boss.def.name} boss (from ${boss.def.from}) on the treadmill with Trailrunner: ${clock(r.timeS)}, ${RANK_STYLE[r.rank].label.toLowerCase()} rank. ${km(s.route!.total, 1)} km, +${Math.round(s.route!.ascent)} m.`,
+    };
+  return {
+    title,
+    description: `Took on the ${boss.def.name} boss on the treadmill with Trailrunner and got ${km(s.routeDist, 1)} km up. Rematch pending.`,
+  };
 }

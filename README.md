@@ -88,6 +88,15 @@ pnpm run deploy
 
 The button stays hidden until both secrets are set. Changing the client secret signs everyone out (the cookie key comes from it). Notes from Strava's current API rules: Standard-tier API apps need the developer to have a Strava subscription, and a new app is limited to one connected athlete (you), which is all this needs.
 
+## Boss climbs
+
+**Boss climbs** on the setup screen opens five towers of famous real climbs: The Classics (Cauberg, Muur, Mur de Huy, La Redoute), French Alps & Provence, Pyrenees, Dolomites & Italian Alps and Skyrunning (vertical kilometres and Zegama). Each tower is a ladder from easiest to hardest: beat a floor to open the next one, and clear the Classics to open the mountain towers.
+
+- **The climb:** its start, top (and any via points) are in `app/lib/bosses.ts`. The first time you pick one, the Worker's `POST /api/climb` (`worker/climb.ts`) asks openrouteservice for the road or trail between them with elevation; the GPX is then kept on the device. A route that comes out much longer, shorter, flatter or steeper than the climb's published figures is rejected, which means its points need fixing. Needs the same `ORS_API_KEY` as the builder, so test with `pnpm preview`.
+- **The fight:** a health bar that drains with the climbing done, "attacks" (the steepest stretches, found from the profile) announced 400 m ahead, and checkpoints at landmarks. Stop after a checkpoint and you can resume from it later, with the clock as it was there.
+- **Ranks:** bronze for reaching the top, silver for beating a target time, gold for beating the pro ghost. Both times are worked out from the climb's real grades with Minetti's cost of running uphill: the ghost is a strong trail runner (15 km/h on the flat), the target a solid club runner (10.9 km/h). Tune `GHOST_FLAT_KMH` and `SILVER_FLAT_KMH` in `bosses.ts`. Progress follows the normal distance source (watch or treadmill), and there's no compensation for a treadmill's max incline.
+- **Kept on the device:** every attempt, the best time and the saved checkpoint, in the same IndexedDB as the route library (`app/lib/boss-store.ts`). The recap shows the rank and can share the climb to Strava as "Boss climb: …".
+
 ## What it does
 
 1. **Setup**: load a GPX file, link the treadmill and (optionally) a Garmin watch, and tune the incline settings. The route card shows the profile, aid stations (GPX waypoints on the track) and a warning when parts of the route will be capped at your min/max incline. The last route and your settings are remembered.
@@ -108,6 +117,8 @@ app/
     trail-runner.ts   The app's behaviour and run session as a framework-free store
     storage.ts        localStorage: last route, settings, saved spot
     library.ts        Route library in IndexedDB: routes, run stats, export/import
+    bosses.ts         Boss climbs: towers, ghost/target model, attacks, checkpoints
+    boss-store.ts     Boss progress and fetched climbs in IndexedDB
     gpx-write.ts      GPX text from [lat, lon, ele] points
     tcx.ts            TCX activity file from a run's samples, on the route's real track
     strava.ts         /api/strava client: connect popup, upload, status polling
@@ -120,6 +131,7 @@ app/
   app.css             Tailwind theme: the "night stage" palette
 worker/index.ts       Cloudflare Worker: handles /api/* only, the SPA is static assets
 worker/route.ts       /api/route: openrouteservice round trip with elevation
+worker/climb.ts       /api/climb: point-to-point climb route with elevation
 worker/strava.ts      /api/strava/*: OAuth, encrypted token cookie with refresh, uploads
 wrangler.jsonc        Cloudflare Workers config
 ```

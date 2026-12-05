@@ -24,6 +24,17 @@ import {
   type RouteSource,
 } from "./library";
 import { Treadmill } from "./treadmill";
+import { bossById, planBoss, rankFor, type BossDef, type BossPlan, type Rank } from "./bosses";
+import {
+  addAttempt,
+  bestAttempt,
+  emptyRecord,
+  getBossRecord,
+  loadBossGpx,
+  saveCheckpoint,
+  type BossCheckpoint,
+  type BossRecord,
+} from "./boss-store";
 import { Watch, type WatchData } from "./watch";
 
 export type Source = "treadmill" | "watch";
@@ -92,6 +103,23 @@ export interface Session {
   watchM: number | undefined;
 }
 
+/** How a boss fight ended, for the recap. */
+export type BossResult =
+  | { kind: "defeated"; timeS: number; rank: Rank; prevBestS: number | null }
+  | { kind: "stopped"; checkpoint: BossCheckpoint | null };
+
+/** The boss climb that's loaded, if any. */
+export interface BossState {
+  def: BossDef;
+  plan: BossPlan;
+  /** progress kept on this device */
+  record: BossRecord;
+  /** boss time carried over from the checkpoint this fight resumed from */
+  carriedS: number;
+  fromCheckpoint: boolean;
+  result: BossResult | null;
+}
+
 export interface Snapshot {
   status: string;
   log: string;
@@ -126,6 +154,12 @@ export interface Snapshot {
   savedSpot: number | null;
   /** the loaded route's id in the route library */
   libraryId: string | null;
+
+  /** the boss climb being fought, when the route is one */
+  boss: BossState | null;
+  /** id of a boss climb that's being fetched */
+  bossLoading: string | null;
+  bossError: string | null;
 }
 
 interface Tracker {
@@ -194,6 +228,9 @@ export class TrailRunner {
     hrMax: number;
   } | null = null;
   private savedSpot: number | null = null;
+  private boss: BossState | null = null;
+  private bossLoading: string | null = null;
+  private bossError: string | null = null;
 
   private listeners = new Set<() => void>();
   private snapshot: Snapshot;
@@ -273,6 +310,9 @@ export class TrailRunner {
       session: this.sessionView(),
       savedSpot: this.savedSpot,
       libraryId: this.libraryId,
+      boss: this.boss,
+      bossLoading: this.bossLoading,
+      bossError: this.bossError,
     };
   }
 
@@ -307,6 +347,8 @@ export class TrailRunner {
       const r = loadStoredRoute();
       // adds a route from before the library (or fresh from the builder) to it
       if (r) this.useGpx(r.text, r.fileName, false, r.source ?? "upload", r.name, r.saved);
+      const def = r?.bossId ? bossById(r.bossId) : null;
+      if (def && this.route) this.enterBoss(def);
       this.emit();
     }
     if (!this.timer) this.timer = setInterval(() => void this.tick(), 1000);
@@ -449,6 +491,8 @@ export class TrailRunner {
    * `name` is the library's name for it, when it was renamed there.
    */
   private useGpx(text: string, fileName: string, store: boolean, source: RouteSource, name?: string, saved = false) {
+    this.boss = null;
+    this.bossError = null;
     let parsed: GpxRoute;
     try {
       parsed = parseGpx(text, fileName);
@@ -482,7 +526,7 @@ export class TrailRunner {
   /** Add this run to the route's stats in the library. */
   private recordToLibrary(finished: boolean) {
     const s = this.session;
-    if (!s || !this.libraryId) return;
+    if (!s || !this.libraryId || this.boss) return;
     const splits: number[] = [];
     if (s.startDist < 1) {
       for (const p of s.samples) while (p.d >= (splits.length + 1) * 1000) splits.push(p.t);
@@ -580,15 +624,20 @@ export class TrailRunner {
     s.state = "stopped";
     this.following = false;
     this.targetIncline = null;
-    this.savedSpot = this.routeDist;
-    storeSpot(this.spotKey, this.routeDist);
-    this.recordToLibrary(false);
+    if (this.boss) {
+      this.saveBossCheckpoint();
+    } else {
+      this.savedSpot = this.routeDist;
+      storeSpot(this.spotKey, this.routeDist);
+      this.recordToLibrary(false);
+    }
     this.setStatus("Run ended");
   };
 
   /** Leave the summary and go back to planning. */
   closeSummary = () => {
     this.session = null;
+    if (this.boss) this.boss = { ...this.boss, result: null };
     this.routeDist = 0;
     this.status = "";
     this.emit();
@@ -616,6 +665,126 @@ export class TrailRunner {
     this.emit();
   };
 
+  // ---------- boss climbs ----------
+
+  /** Fetch (or read the kept copy of) a boss climb and load it, ready to fight. */
+  loadBoss = async (def: BossDef) => {
+    if (this.session && (this.session.state === "running" || this.session.state === "paused")) return;
+    this.bossLoading = def.id;
+    this.bossError = null;
+    this.emit();
+    let gpx: string;
+    try {
+      gpx = await loadBossGpx(def);
+    } catch (err) {
+      this.bossLoading = null;
+      this.bossError = errorMessage(err);
+      return this.emit();
+    }
+    this.bossLoading = null;
+    // `saved`: boss climbs stay out of the route library
+    this.useGpx(gpx, `${def.id}.gpx`, false, "upload", `${def.name}`, true);
+    if (!this.route) return this.emit();
+    this.enterBoss(def);
+    if (this.stored) {
+      this.stored.bossId = def.id;
+      storeRoute(this.stored);
+    }
+    this.emit();
+  };
+
+  /** Leave the boss climb and go back to an empty setup. */
+  leaveBoss = () => {
+    if (!this.boss) return;
+    this.boss = null;
+    this.route = null;
+    this.stored = null;
+    this.libraryId = null;
+    this.savedSpot = null;
+    storeRoute(null);
+    this.emit();
+  };
+
+  dismissBossError = () => {
+    this.bossError = null;
+    this.emit();
+  };
+
+  private enterBoss(def: BossDef) {
+    const route = this.route!;
+    this.savedSpot = null; // bosses resume from checkpoints instead
+    const boss: BossState = (this.boss = {
+      def,
+      plan: planBoss(def, route),
+      record: emptyRecord(def.id),
+      carriedS: 0,
+      fromCheckpoint: false,
+      result: null,
+    });
+    getBossRecord(def.id).then(
+      (record) => {
+        if (this.boss !== boss) return;
+        this.boss = { ...boss, record };
+        this.emit();
+      },
+      (err) => this.log("Couldn't read boss progress: " + errorMessage(err)),
+    );
+  }
+
+  /** Start the fight from the bottom, or from the saved checkpoint. */
+  startBossRun = async (fromCheckpoint: boolean) => {
+    const b = this.boss;
+    if (!b) return;
+    const cp = fromCheckpoint ? b.record.checkpoint : null;
+    this.boss = { ...b, carriedS: cp?.s ?? 0, fromCheckpoint: !!cp, result: null };
+    await this.startRun(cp?.m ?? 0);
+  };
+
+  /** Boss time so far: this run plus the time carried over from a checkpoint. */
+  private bossTime() {
+    return (this.boss?.carriedS ?? 0) + this.activeMs() / 1000;
+  }
+
+  private saveBossCheckpoint() {
+    const b = this.boss;
+    const s = this.session;
+    if (!b || !s) return;
+    // the last checkpoint passed in this run; an earlier saved one further up stays
+    const passed = b.plan.landmarks.filter((l) => l.checkpoint && l.d >= s.startDist && l.d <= this.routeDist).pop();
+    let cp = b.record.checkpoint;
+    if (passed && (!cp || passed.d >= cp.m)) {
+      const at = s.samples.find((p) => p.d >= passed.d);
+      cp = { name: passed.name, m: passed.d, s: Math.round(b.carriedS + (at ? at.t : s.activeMs / 1000)) };
+    }
+    this.boss = { ...b, result: { kind: "stopped", checkpoint: cp } };
+    if (cp && cp !== b.record.checkpoint) {
+      const id = b.def.id;
+      saveCheckpoint(id, cp).then(
+        (record) => {
+          if (this.boss?.def.id === id) (this.boss = { ...this.boss, record }), this.emit();
+        },
+        (err) => this.log("Couldn't save the checkpoint: " + errorMessage(err)),
+      );
+    }
+  }
+
+  private recordBossWin() {
+    const b = this.boss;
+    const s = this.session;
+    if (!b || !s) return;
+    const timeS = Math.round(this.bossTime());
+    const rank = rankFor(timeS, b.plan);
+    const prevBestS = bestAttempt(b.record)?.timeS ?? null;
+    this.boss = { ...b, result: { kind: "defeated", timeS, rank, prevBestS } };
+    const id = b.def.id;
+    addAttempt(id, { at: s.startedAt, timeS, rank, fromCheckpoint: b.fromCheckpoint }).then(
+      (record) => {
+        if (this.boss?.def.id === id) (this.boss = { ...this.boss, record }), this.emit();
+      },
+      (err) => this.log("Couldn't save the boss result: " + errorMessage(err)),
+    );
+  }
+
   // ---------- route following ----------
   private async finishRoute() {
     if (!this.route || !this.session) return;
@@ -625,10 +794,14 @@ export class TrailRunner {
     this.session.resumedAt = null;
     this.session.state = "finished";
     this.recordSample();
-    this.savedSpot = null;
-    clearSpot();
-    this.recordToLibrary(true);
-    this.setStatus("Route finished! Incline back to 0%.");
+    if (this.boss) {
+      this.recordBossWin();
+    } else {
+      this.savedSpot = null;
+      clearSpot();
+      this.recordToLibrary(true);
+    }
+    this.setStatus(this.boss ? "Boss defeated! Incline back to 0%." : "Route finished! Incline back to 0%.");
     try {
       await this.treadmill.setIncline(Math.max(0, this.treadmill.incRange.min));
     } catch {

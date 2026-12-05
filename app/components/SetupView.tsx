@@ -4,6 +4,7 @@ import { km, num, signed } from "~/lib/format";
 import { capWarnings, estimateHours, summit } from "~/lib/route-analysis";
 import type { Settings, Snapshot, SourceSetting, TrailRunner } from "~/lib/trail-runner";
 import { ArrowRightIcon, CheckIcon, Logo, PlayIcon, RouteIcon, TreadmillIcon, WarningIcon, WatchIcon } from "./icons";
+import { BossIntroCard, BossTowersButton, clock } from "./Boss";
 import { LogPanel } from "./LogPanel";
 import { RouteLibraryButton } from "./RouteLibrary";
 import { KmAxis, ProfileChart } from "./ProfileChart";
@@ -31,7 +32,13 @@ export function SetupView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
             <span className="text-[22px] font-extrabold">Trailrunner</span>
           </div>
           <h1 className="relative mt-14 text-[clamp(44px,5vw,64px)] leading-none font-extrabold tracking-[-0.03em] [overflow-wrap:anywhere]">
-            {route ? (
+            {route && s.boss ? (
+              <>
+                {partOfDay === "night" ? "Tonight's" : "Today's"} boss:
+                <br />
+                <span className="text-flame">{s.boss.def.name}.</span>
+              </>
+            ) : route ? (
               <>
                 {partOfDay === "night" ? "Tonight's" : "Today's"} stage:
                 <br />
@@ -132,6 +139,7 @@ export function SetupView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
+                <BossTowersButton runner={runner} s={s} className={`${btn.outline} h-11 px-4.5 text-sm`} />
                 <RouteLibraryButton
                   runner={runner}
                   loadedId={route ? s.libraryId : null}
@@ -151,12 +159,31 @@ export function SetupView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
               </div>
             </div>
             {s.routeError && <Warning>{s.routeError}</Warning>}
-            {route && <MiniProfile s={s} />}
+            {s.bossLoading && (
+              <p role="status" className="rounded-[14px] bg-raised px-3.5 py-3 text-sm text-haze">
+                Fetching the climb's road and elevation…
+              </p>
+            )}
+            {s.bossError && <Warning>{s.bossError}</Warning>}
+            {route && !s.boss && <MiniProfile s={s} />}
           </div>
+
+          {route && s.boss && <BossIntroCard s={s} runner={runner} />}
 
           <InclineSettings s={s} onChange={runner.updateSettings} />
 
           <div className="mt-auto flex flex-wrap gap-3">
+            {route && s.boss?.record.checkpoint && (
+              <button
+                type="button"
+                disabled={!canStart}
+                onClick={() => runner.startBossRun(true)}
+                className={`${btn.outline} h-16 flex-[1_1_220px] text-lg`}
+              >
+                <PlayIcon size={16} />
+                From {s.boss.record.checkpoint.name} ({clock(s.boss.record.checkpoint.s)})
+              </button>
+            )}
             {route && s.savedSpot !== null && s.savedSpot >= 100 && (
               <button
                 type="button"
@@ -171,10 +198,10 @@ export function SetupView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
             <button
               type="button"
               disabled={!canStart}
-              onClick={() => runner.startRun(0)}
+              onClick={() => (s.boss ? runner.startBossRun(false) : runner.startRun(0))}
               className={`${btn.primary} h-16 flex-[1_1_220px] text-lg`}
             >
-              Start route
+              {s.boss ? (s.boss.record.attempts.length ? "Rematch" : "Fight the boss") : "Start route"}
               <ArrowRightIcon size={20} />
             </button>
           </div>

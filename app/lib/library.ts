@@ -44,7 +44,9 @@ export interface RouteStats {
 }
 
 const DB_NAME = "trailrunner";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
+/** boss climbs: progress per climb, and the fetched route (see boss-store.ts) */
+export const BOSSES = "bosses";
 const ROUTES = "routes";
 const GPX = "gpx";
 const PROFILE_POINTS = 60;
@@ -58,7 +60,7 @@ const FROM_START_M = 50;
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
-function openDb(): Promise<IDBDatabase> {
+export function openDb(): Promise<IDBDatabase> {
   if (!globalThis.indexedDB) return Promise.reject(new Error("This browser can't store routes."));
   dbPromise ??= new Promise<IDBDatabase>((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
@@ -66,6 +68,7 @@ function openDb(): Promise<IDBDatabase> {
       const db = req.result;
       if (!db.objectStoreNames.contains(ROUTES)) db.createObjectStore(ROUTES, { keyPath: "id" });
       if (!db.objectStoreNames.contains(GPX)) db.createObjectStore(GPX);
+      if (!db.objectStoreNames.contains(BOSSES)) db.createObjectStore(BOSSES, { keyPath: "id" });
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -76,13 +79,13 @@ function openDb(): Promise<IDBDatabase> {
   return dbPromise;
 }
 
-const done = <T>(req: IDBRequest<T>) =>
+export const done = <T>(req: IDBRequest<T>) =>
   new Promise<T>((resolve, reject) => {
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
 
-const committed = (tx: IDBTransaction) =>
+export const committed = (tx: IDBTransaction) =>
   new Promise<void>((resolve, reject) => {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);

@@ -187,3 +187,23 @@ export const LibraryIcon = (p: IconProps) => (
     <path d="M3 15l4.5-5 4 4 2.5-2.5L21 17" />
   </Stroke>
 );
+
+export const MountainIcon = (p: IconProps) => (
+  <Stroke {...p}>
+    <path d="M2.5 20 9.5 8l4 6.5 2.5-3.5 5.5 9z" />
+    <path d="M8 10.5l1.5 1.5 1.5-1.5" />
+  </Stroke>
+);
+
+export const LockIcon = (p: IconProps) => (
+  <Stroke {...p}>
+    <rect x="5" y="11" width="14" height="10" rx="2.5" />
+    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+  </Stroke>
+);
+
+export const BoltIcon = (p: IconProps) => (
+  <Stroke {...p}>
+    <path d="M13 2.5 4.5 14H12l-1 7.5L19.5 10H12z" />
+  </Stroke>
+);

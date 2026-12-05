@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { hms, km, pace, shortDist, signed } from "~/lib/format";
 import { eleAt, nextWaypoint, steepAhead, summit } from "~/lib/route-analysis";
 import type { Snapshot, TrailRunner } from "~/lib/trail-runner";
@@ -13,6 +14,7 @@ import {
   WatchIcon,
 } from "./icons";
 import { zoneOf, type HrZones } from "~/lib/hr-zones";
+import { BossBar } from "./Boss";
 import { InclinePanel } from "./InclinePanel";
 import { gridSteps, ProfileChart } from "./ProfileChart";
 import { RunSky } from "./scenes";
@@ -35,6 +37,10 @@ export function RunView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
   const steep = steepAhead(route, pos);
   const top = summit(route);
   const progress = Math.min(pos / route.total, 1);
+  // start at the top: the start button sits at the bottom of the long setup page
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
 
   return (
     <div className="min-h-screen px-[clamp(16px,3vw,40px)] py-6">
@@ -89,6 +95,8 @@ export function RunView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
             {s.status || "Paused"}
           </p>
         )}
+
+        {s.boss && <BossBar s={s} />}
 
         {/* route stage */}
         <section aria-label="Route" className="relative h-[420px] overflow-hidden rounded-[32px] bg-deep">
