@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { km, num, signed } from "~/lib/format";
+import { km, signed } from "~/lib/format";
 import { capWarnings, estimateHours, summit } from "~/lib/route-analysis";
-import { SCALE_MAX, SCALE_MIN, type Settings, type Snapshot, type SourceSetting, type Inclinist } from "~/lib/inclinist";
+import { SCALE_MAX, SCALE_MIN, scaleFactor, type Settings, type Snapshot, type SourceSetting, type Inclinist } from "~/lib/inclinist";
 import { ArrowRightIcon, CheckIcon, Logo, PlayIcon, RouteIcon, TreadmillIcon, WarningIcon, WatchIcon } from "./icons";
 import { BossIntroCard, BossTowersButton, clock } from "./Boss";
 import { LogPanel } from "./LogPanel";
@@ -285,7 +285,7 @@ function MiniProfile({ s }: { s: Snapshot }) {
   const route = s.route!;
   const top = summit(route);
   const st = s.settings;
-  const scale = num(st.scale, 100) / 100;
+  const scale = scaleFactor(st);
   const maxI = Math.min(Number(st.maxInc), s.incRange.max);
   const minI = Math.max(Number(st.minInc), s.incRange.min);
   const warnings = capWarnings(route, scale, minI, maxI);

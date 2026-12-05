@@ -57,7 +57,9 @@ export interface Settings {
 
 /** Incline scale limits, in %, shared by the setup field and the run screen's stepper. */
 export const SCALE_MIN = 10;
-export const SCALE_MAX = 200;
+export const SCALE_MAX = 150;
+/** The incline scale as a factor, kept within the limits (older saved settings may hold up to 200%). */
+export const scaleFactor = (s: Settings) => Math.min(Math.max(num(s.scale, 100), SCALE_MIN), SCALE_MAX) / 100;
 
 export const DEFAULT_SETTINGS: Settings = {
   source: "auto", // watch if connected
@@ -963,7 +965,7 @@ export class Inclinist {
     if (this.inclineAuto) {
       const s = this.settings;
       const { range, minI, maxI } = this.inclineLimits();
-      const scale = num(s.scale, 100) / 100;
+      const scale = scaleFactor(s);
       const ahead = num(s.ahead, 0);
       let t = gradeAt(this.route, this.routeDist + ahead) * scale; // look ahead: incline motors are slow
       t = Math.min(Math.max(t, minI), maxI);

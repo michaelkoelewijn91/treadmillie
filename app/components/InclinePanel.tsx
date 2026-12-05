@@ -1,7 +1,7 @@
 import { num, signed } from "~/lib/format";
 import { gradeAt, type GpxRoute } from "~/lib/gpx";
 import { ascentBetween, avgGrade, eleAt, gradeAhead, STEEP_GRADE } from "~/lib/route-analysis";
-import { SCALE_MAX, SCALE_MIN, type Snapshot, type Inclinist } from "~/lib/inclinist";
+import { SCALE_MAX, SCALE_MIN, scaleFactor, type Snapshot, type Inclinist } from "~/lib/inclinist";
 
 // The run screen's incline panel: what the treadmill is doing and why,
 // how much climbing is left, and the grade over the next 500 m.
@@ -27,7 +27,7 @@ export function InclinePanel({
   const canControl = s.treadmillCanControl;
   const st = s.settings;
   const ahead = num(st.ahead, 0);
-  const scale = num(st.scale, 100) / 100;
+  const scale = scaleFactor(st);
   const maxI = Math.min(Number(st.maxInc), s.incRange.max);
   const minI = Math.max(Number(st.minInc), s.incRange.min);
   const wanted = gradeAt(route, s.routeDist + ahead) * scale;
