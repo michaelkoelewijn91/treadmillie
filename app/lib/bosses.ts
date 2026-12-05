@@ -52,10 +52,10 @@ export interface Tower {
 // running uphill (J/kg/m), so a steep climb slows the ghost the way it slows
 // you. Tune here: the flat speed each one would run on level ground.
 
-/** The pro ghost: a strong trail runner, 4:00/km on the flat. */
-export const GHOST_FLAT_KMH = 15;
-/** Silver target: a solid club runner, 5:30/km on the flat. */
-export const SILVER_FLAT_KMH = 10.9;
+/** The pro ghost: 6:00/km on the flat (10 km/h). */
+export const GHOST_FLAT_KMH = 60 / 6;
+/** Silver target: 7:00/km on the flat (about 8.6 km/h). */
+export const SILVER_FLAT_KMH = 60 / 7;
 
 export type Rank = "bronze" | "silver" | "gold";
 export const RANKS: Rank[] = ["bronze", "silver", "gold"];
