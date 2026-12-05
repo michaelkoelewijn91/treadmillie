@@ -5,7 +5,7 @@ import { capWarnings, estimateHours, summit } from "~/lib/route-analysis";
 import type { Settings, Snapshot, SourceSetting, TrailRunner } from "~/lib/trail-runner";
 import { ArrowRightIcon, CheckIcon, Logo, PlayIcon, RouteIcon, TreadmillIcon, WarningIcon, WatchIcon } from "./icons";
 import { LogPanel } from "./LogPanel";
-import { RouteLibrary } from "./RouteLibrary";
+import { RouteLibraryButton } from "./RouteLibrary";
 import { KmAxis, ProfileChart } from "./ProfileChart";
 import { SetupScene } from "./scenes";
 import { btn, Chip, FileButton, Strong } from "./ui";
@@ -132,6 +132,11 @@ export function SetupView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
+                <RouteLibraryButton
+                  runner={runner}
+                  loadedId={route ? s.libraryId : null}
+                  className={`${btn.outline} h-11 px-4.5 text-sm`}
+                />
                 <Link to="/builder" className={`${btn.outline} h-11 px-4.5 text-sm`}>
                   <RouteIcon size={16} />
                   Build a loop
@@ -148,8 +153,6 @@ export function SetupView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
             {s.routeError && <Warning>{s.routeError}</Warning>}
             {route && <MiniProfile s={s} />}
           </div>
-
-          <RouteLibrary runner={runner} loadedId={route ? s.libraryId : null} />
 
           <InclineSettings s={s} onChange={runner.updateSettings} />
 

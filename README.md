@@ -64,7 +64,7 @@ echo 'ORS_API_KEY=<your key>' >> .dev.vars        # for pnpm preview (git-ignore
 
 ## Route library
 
-Every GPX you load, and every loop you run or download from the builder, is saved in the **Route library** on the setup screen, with its distance, climbing and a small elevation profile. Tap a route to load it; star, rename or delete it from its row. Each finished or stopped run (over a minute or 200 m) is added to the route's stats: how many runs, the best time for a full run from the start, and the last run. Per-km split times are kept too, for a ghost runner later.
+Every GPX you load is saved in the **Route library**, and so is a builder loop when you press **Save to library** on the map page. The setup screen's **Route library** button opens it in a modal, with each route's distance, climbing and a small elevation profile. Tap a route to load it; star, rename or delete it from its row. Each finished or stopped run (over a minute or 200 m) is added to the route's stats: how many runs, the best time for a full run from the start, and the last run. Per-km split times are kept too, for a ghost runner later.
 
 The library lives in this browser's IndexedDB (`app/lib/library.ts`: route details and GPX text in separate stores), so it stays on one device. **Export** saves the whole library, GPX files and runs included, to one JSON file; **Import** merges such a file into the library on another device (same routes are matched by their GPX content, and their runs and stars are merged).
 
@@ -114,7 +114,7 @@ app/
     route-builder.ts  /api/route client, place search, GPX download
     format.ts, bluetooth.ts
   hooks/useTrailRunner.ts   useSyncExternalStore binding + 1 s loop
-  components/         SetupView, RouteLibrary, RunView, SummaryView, ShareToStrava, ProfileChart (SVG), scenes, ui, icons
+  components/         SetupView, RouteLibrary (button + modal), RunView, SummaryView, ShareToStrava, ProfileChart (SVG), scenes, ui, icons
   routes/home.tsx     Picks the screen from the run session
   routes/builder.tsx  Route builder (BuilderView + RouteMap)
   app.css             Tailwind theme: the "night stage" palette
