@@ -62,8 +62,10 @@ interface Props {
   moving: boolean;
   mode: FlyoverMode;
   imagery: FlyoverImagery;
-  /** phones: lower-resolution terrain, no hillshade or 3D buildings, 30 fps, 1× pixels */
+  /** phones: lower-resolution terrain, lighter hillshade, no 3D buildings, 30 fps, 1× pixels */
   lite: boolean;
+  /** terrain exaggeration: 1 is true height; more makes slopes and ridges stand out */
+  relief: number;
   markers?: FlyoverMarker[];
   className?: string;
 }
@@ -81,14 +83,19 @@ const NIGHT = "#0f1433";
 
 /** Look this far ahead along the route for the camera's heading. */
 const AIM_M = 100;
-/** Chase camera: this far behind and above the runner, looking at a point a little ahead of them. */
-const CHASE_BACK_M = 230;
-const CHASE_UP_M = 110;
-/** …tilted so you show this many degrees below the middle of the view (it's ~37° tall). */
-const YOU_BELOW_DEG = 7;
+/**
+ * Chase camera: this far behind and above the runner, low enough that
+ * ridges ahead rise above the horizon instead of lying flat below it.
+ */
+const CHASE_BACK_M = 150;
+const CHASE_UP_M = 45;
+/** …tilted so you show this many degrees below the middle of the view (it's ~37° tall), which puts the horizon in the upper third. */
+const YOU_BELOW_DEG = 11;
 /** Look-ahead camera: further back and higher, aimed at the next summit. */
-const PEAK_BACK_M = 260;
-const PEAK_UP_M = 200;
+const PEAK_BACK_M = 220;
+const PEAK_UP_M = 130;
+/** Keep the line of sight from the camera to you at least this far above any ground in between. */
+const CLEAR_M = 12;
 /** Aim between you and the summit, but never so high that you drop out of the bottom. */
 const PEAK_YOU_BELOW_DEG = 8;
 const TOP_ZOOM = 15.6;
@@ -184,8 +191,53 @@ const lineFeature = (coords: [number, number][]): GeoJSON.Feature => ({
   geometry: { type: "LineString", coordinates: coords },
 });
 
+interface Look {
+  lite: boolean;
+  imagery: FlyoverImagery;
+  relief: number;
+}
+
+/**
+ * Hillshade per base map: a low sun from the north-west, fixed to the map so
+ * shadows don't swing as the camera turns. Photos already have real shadows,
+ * so they get a lighter touch.
+ */
+const hillshade = (imagery: FlyoverImagery, lite: boolean) => ({
+  "hillshade-method": "combined" as const,
+  "hillshade-illumination-anchor": "map" as const,
+  "hillshade-illumination-direction": 315,
+  "hillshade-illumination-altitude": 25,
+  "hillshade-exaggeration": (imagery === "satellite" ? 0.3 : imagery === "night" ? 0.5 : 0.6) * (lite ? 0.8 : 1),
+  "hillshade-shadow-color": imagery === "night" ? "#070a1f" : "#1b2440",
+  "hillshade-highlight-color": imagery === "night" ? "#2b3170" : "#fff6e0",
+  "hillshade-accent-color": imagery === "night" ? "#060914" : "#2a3352",
+});
+
+/**
+ * Sky and distance haze: a gradient to a pale horizon, and fog that thickens
+ * with distance, so far ridges fade and near ones stand out. Night stays dark.
+ */
+const skyFor = (imagery: FlyoverImagery) =>
+  imagery === "night"
+    ? {
+        "sky-color": "#0b1033",
+        "horizon-color": "#3a3a7a",
+        "fog-color": "#232a62",
+        "sky-horizon-blend": 0.7,
+        "horizon-fog-blend": 0.7,
+        "fog-ground-blend": 0.45,
+      }
+    : {
+        "sky-color": "#2f5fa8",
+        "horizon-color": "#d6e3f2",
+        "fog-color": "#bccde2",
+        "sky-horizon-blend": 0.75,
+        "horizon-fog-blend": 0.85,
+        "fog-ground-blend": 0.4,
+      };
+
 /** Adds terrain, hillshade, sky and the route to whichever base style is loaded. */
-function withFlyover(style: StyleSpecification, lines: Lines, lite: boolean): StyleSpecification {
+function withFlyover(style: StyleSpecification, lines: Lines, { lite, imagery, relief }: Look): StyleSpecification {
   const dem = (): SourceSpecification => ({
     type: "raster-dem",
     tiles: [DEM_TILES],
@@ -203,20 +255,16 @@ function withFlyover(style: StyleSpecification, lines: Lines, lite: boolean): St
   };
   // 3D buildings are lovely but heavy, and mostly hide the trail
   let layers = style.layers.filter((l) => l.type !== "fill-extrusion" || !lite);
-  if (!lite) {
-    sources["fly-hs"] = dem();
-    const firstSymbol = layers.findIndex((l) => l.type === "symbol");
-    const hs: LayerSpecification = {
-      id: "fly-hillshade",
-      type: "hillshade",
-      source: "fly-hs",
-      paint: {
-        "hillshade-exaggeration": 0.35,
-        "hillshade-shadow-color": "#0b0f2a",
-      },
-    };
-    layers = firstSymbol < 0 ? [...layers, hs] : [...layers.slice(0, firstSymbol), hs, ...layers.slice(firstSymbol)];
-  }
+  // HD shades from a source of its own (MapLibre's advice); phones share the terrain's tiles
+  if (!lite) sources["fly-hs"] = dem();
+  const firstSymbol = layers.findIndex((l) => l.type === "symbol");
+  const hs: LayerSpecification = {
+    id: "fly-hillshade",
+    type: "hillshade",
+    source: lite ? "fly-dem" : "fly-hs",
+    paint: hillshade(imagery, lite),
+  };
+  layers = firstSymbol < 0 ? [...layers, hs] : [...layers.slice(0, firstSymbol), hs, ...layers.slice(firstSymbol)];
   const round = { "line-cap": "round", "line-join": "round" } as const;
   layers = [
     ...layers,
@@ -251,15 +299,8 @@ function withFlyover(style: StyleSpecification, lines: Lines, lite: boolean): St
     ...style,
     sources,
     layers,
-    terrain: { source: "fly-dem", exaggeration: 1 },
-    sky: {
-      "sky-color": "#161b45",
-      "horizon-color": "#3a3a7a",
-      "fog-color": "#262c66",
-      "sky-horizon-blend": 0.6,
-      "horizon-fog-blend": 0.6,
-      "fog-ground-blend": lite ? 0.9 : 0.75,
-    },
+    terrain: { source: "fly-dem", exaggeration: relief },
+    sky: skyFor(imagery),
   };
 }
 
@@ -307,7 +348,7 @@ export function Flyover(props: Props) {
   const mapRef = useRef<MlMap | null>(null);
   const smooth = useRef(new SmoothDistance());
   const shownImagery = useRef(props.imagery);
-  const { route, lite, imagery } = props;
+  const { route, lite, imagery, relief } = props;
 
   // a new reading from the run
   smooth.current.update(
@@ -336,7 +377,8 @@ export function Flyover(props: Props) {
         map = new ml.Map({
           container: box.current,
           style: styleSource(live.current.imagery, route, lite),
-          transformStyle: (_prev, next) => withFlyover(next, lines, lite),
+          transformStyle: (_prev, next) =>
+            withFlyover(next, lines, { lite, imagery: live.current.imagery, relief: live.current.relief }),
           center: [start.lng, start.lat],
           zoom: 14,
           pitch: 60,
@@ -371,16 +413,21 @@ export function Flyover(props: Props) {
       let bearing: number | null = null;
       let peakBearing: number | null = null;
       let youAlt: number | null = null;
-      let camGround: number | null = null;
+      let camHeight: number | null = null;
+      let camBack: number | null = null;
       let tilt: number | null = null;
       let mode = live.current.mode;
       let prevCam: Cam | null = null;
       let blendT = 1;
 
-      /** Ground height under p, as drawn (DEM when its tile is in, else the GPX height). */
+      /**
+       * Ground height under p, as drawn: the DEM when its tile is in (MapLibre
+       * already scales it by the exaggeration), else a GPX-based height, scaled here.
+       */
       const ground = (p: LngLat, fallback: number) => {
         const h = map.queryTerrainElevation([p.lng, p.lat]);
-        return h === null || (h === 0 && Math.abs(fallback) > 30) ? fallback : h;
+        const ex = map.getTerrain()?.exaggeration ?? 1;
+        return h === null || (h === 0 && Math.abs(fallback) > 30) ? fallback * ex : h;
       };
 
       const camFor = (m: FlyoverMode, d: number, here: LngLat, dt: number): Cam => {
@@ -410,10 +457,25 @@ export function Flyover(props: Props) {
             peak = { at, alt: ground(at, eleAt(route, pk.d)) };
           }
         }
+        // A low camera must still see you over a bump or a hillside in between. Try coming
+        // closer first (keeps the low, horizon-filled view), and only lift when that isn't enough.
+        let pick = { back, need: Infinity, lift: Infinity };
+        for (const b of [back, back * 0.7, back * 0.45]) {
+          const at = offset(here, heading + 180, b);
+          const base = Math.max(ground(at, alt), alt) + up;
+          let need = base;
+          for (const f of [0.25, 0.5, 0.75]) {
+            const p = offset(at, heading, b * f);
+            need = Math.max(need, (ground(p, alt) + CLEAR_M - alt * f) / (1 - f));
+          }
+          if (need - base < pick.lift) pick = { back: b, need, lift: need - base };
+          if (need - base < 8) break;
+        }
+        camBack = camBack === null ? pick.back : lerp(camBack, pick.back, follow(dt, ALT_TAU));
+        back = camBack;
         const cam = offset(here, heading + 180, back);
-        const g = ground(cam, alt);
-        camGround = camGround === null ? g : lerp(camGround, g, follow(dt, ALT_TAU));
-        const camAlt = Math.max(camGround, alt) + up;
+        camHeight = camHeight === null ? pick.need : lerp(camHeight, pick.need, follow(dt, ALT_TAU));
+        const camAlt = camHeight;
         const toYou = Math.atan2(camAlt - alt, back) / RAD;
         let aim = toYou - YOU_BELOW_DEG;
         if (peak) {
@@ -513,10 +575,17 @@ export function Flyover(props: Props) {
             route: lineFeature(lineBetween(route, 0, route.total)),
             done: lineFeature(lineBetween(route, 0, live.current.distM)),
           },
-          lite,
+          { lite, imagery, relief: live.current.relief },
         ),
     });
   }, [imagery, route, lite]);
+
+  // raise or flatten the terrain in place
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map?.getTerrain()) return;
+    map.setTerrain({ source: "fly-dem", exaggeration: relief });
+  }, [relief]);
 
   if (failed)
     return (
