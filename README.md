@@ -1,6 +1,6 @@
 # Inclinist ⛰️
 
-Live at **[inclinist.com](https://inclinist.com)** (also still served at `trailrunner.michaelkoelewijn91.workers.dev`).
+Live at **[inclinist.com](https://inclinist.com)** (also served at `inclinist.michaelkoelewijn91.workers.dev`).
 
 Run GPX routes on your treadmill. The app connects to an FTMS treadmill (built for the Cardiostrong IT70) over Web Bluetooth, follows the route's slope and sets the incline for you, like Kinomap does. A Garmin watch in Virtual Run mode (RSC + heart rate) can be used as the distance source.
 
@@ -32,10 +32,10 @@ First time:
 ```bash
 pnpm install
 pnpm exec wrangler login   # opens the browser to sign in to Cloudflare
-pnpm run deploy            # builds and deploys; prints the https://trailrunner.<your-subdomain>.workers.dev URL
+pnpm run deploy            # builds and deploys; prints the https://inclinist.<your-subdomain>.workers.dev URL
 ```
 
-The Worker is still named `trailrunner` (the app's old name) on purpose: renaming it in `wrangler.jsonc` would make the next deploy create a second Worker without the custom domain or secrets. The `inclinist.com` custom domain is attached to it in the Cloudflare dashboard (Workers & Pages → trailrunner → Settings → Domains & Routes), which is why `wrangler.jsonc` has no `routes`.
+The Worker's `name` in `wrangler.jsonc` must match its name in Cloudflare (`inclinist`): a different name makes the next deploy create a second Worker without the custom domain or secrets. The `inclinist.com` custom domain is attached in the Cloudflare dashboard (Workers & Pages → inclinist → Settings → Domains & Routes), which is why `wrangler.jsonc` has no `routes`.
 
 Saved data (route library, settings, boss progress) lives in the browser per site, so inclinist.com and the workers.dev address each have their own.
 
