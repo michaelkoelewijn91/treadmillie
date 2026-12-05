@@ -26,7 +26,7 @@ export function SetupView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
       <div className="mx-auto flex max-w-[1360px] flex-wrap items-stretch gap-6">
         {/* hero */}
         <section className="relative min-h-[560px] min-w-0 flex-[1_1_460px] overflow-hidden rounded-[32px] bg-hero p-10 lg:min-h-[848px]">
-          <SetupScene />
+          <SetupScene partOfDay={partOfDay} />
           <div className="relative flex items-center gap-3">
             <Logo size={34} />
             <span className="text-[22px] font-extrabold">Inclinist</span>
@@ -52,7 +52,9 @@ export function SetupView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
               </>
             )}
           </h1>
-          <p className="relative mt-4.5 max-w-[380px] text-lg leading-[1.45] text-haze">
+          <p
+            className={`relative mt-4.5 max-w-[380px] text-lg leading-[1.45] ${partOfDay === "day" ? "text-white" : "text-haze"}`}
+          >
             Load a route, link your gear, and the treadmill climbs with you.
           </p>
           {route && (
