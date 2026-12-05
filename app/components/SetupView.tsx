@@ -18,7 +18,7 @@ const GPX_ACCEPT = ".gpx,application/gpx+xml";
 export function SetupView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
   const route = s.route;
   const partOfDay = usePartOfDay();
-  const canStart = !!route && (s.treadmillCanControl || s.watchConnected);
+  const canStart = !!route && (s.treadmillCanControl || s.watchConnected || !!s.sim);
   const ready = [s.treadmillConnected, s.watchConnected, !!route].filter(Boolean).length;
 
   return (
@@ -205,6 +205,19 @@ export function SetupView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
               <ArrowRightIcon size={20} />
             </button>
           </div>
+          {s.sim && (
+            <p className="-mt-2 flex flex-wrap items-center justify-center gap-x-2 text-center text-sm text-mist">
+              <span className="rounded-full bg-flame px-2.5 py-0.5 text-xs font-bold text-night">DEBUG</span>
+              Runs are simulated and not saved.
+              <button
+                type="button"
+                onClick={() => runner.setDebug(false)}
+                className="cursor-pointer text-peri underline hover:text-white"
+              >
+                Turn off
+              </button>
+            </p>
+          )}
           {!canStart && (
             <p className="-mt-2 text-center text-sm text-mist">
               {route ? "Link the treadmill or your watch to start." : "Load a route to start."}

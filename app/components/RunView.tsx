@@ -17,6 +17,7 @@ import {
 import { zoneOf, type HrZones } from "~/lib/hr-zones";
 import { loadStage, storeStage, type StoredStage } from "~/lib/storage";
 import { BossBar } from "./Boss";
+import { DebugPanel } from "./DebugPanel";
 import type { FlyoverMarker } from "./Flyover";
 import { FlyoverStage } from "./FlyoverStage";
 import { InclinePanel } from "./InclinePanel";
@@ -72,6 +73,9 @@ export function RunView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
             <span className="text-[22px] font-extrabold tracking-[-0.01em]">Trailrunner</span>
             <span className="h-6 w-px bg-line" />
             <h1 className="text-base font-semibold">{route.name}</h1>
+            {session.debug && (
+              <span className="rounded-full bg-flame px-2.5 py-0.5 text-xs font-bold text-night">DEBUG</span>
+            )}
             <span className="text-[15px] text-mist">
               {km(route.total)} km · +{Math.round(route.ascent)} m
             </span>
@@ -128,7 +132,7 @@ export function RunView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
             <FlyoverStage
               route={route}
               posM={pos}
-              speedKmh={s.speedKmh}
+              speedKmh={session.debug && s.sim ? (s.speedKmh ?? 0) * s.sim.rate : s.speedKmh}
               moving={!paused}
               stage={stage}
               onStage={setStage}
@@ -286,6 +290,8 @@ export function RunView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
             </Stat>
           </div>
         </div>
+
+        {session.debug && s.sim && <DebugPanel s={s} runner={runner} />}
       </div>
     </div>
   );
@@ -293,6 +299,7 @@ export function RunView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
 
 function distanceNote(s: Snapshot): string {
   const sess = s.session!;
+  if (sess.debug) return `Simulated · ${s.sim?.rate ?? 1}× time`;
   const other = s.activeSource === "treadmill" ? sess.watchM : sess.treadmillM;
   const otherName = s.activeSource === "treadmill" ? "watch" : "treadmill";
   return `From ${s.activeSource}` + (other !== undefined ? ` · ${otherName} ${km(other)}` : "");

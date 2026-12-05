@@ -33,7 +33,7 @@ export function SummaryView({ s, runner }: { s: Snapshot; runner: TrailRunner })
   const leftM = route.total - pos;
   const leftUp = ascentBetween(route, pos, route.total);
   const ahead = climbs.filter((c) => c.endM > pos);
-  const canResume = s.treadmillCanControl || s.watchConnected;
+  const canResume = s.treadmillCanControl || s.watchConnected || session.debug;
   const boss = s.boss;
   const result = boss?.result ?? null;
   const share = boss ? bossShareText(s) : null;
@@ -197,13 +197,20 @@ export function SummaryView({ s, runner }: { s: Snapshot; runner: TrailRunner })
                   {finished ? "Rematch" : "Start again from the bottom"}
                 </button>
               )}
-              <ShareToStrava
-                route={route}
-                session={session}
-                posM={pos}
-                title={share?.title}
-                description={share?.description}
-              />
+              {session.debug ? (
+                <p className="flex flex-[1_1_100%] items-center gap-2 text-sm text-mist">
+                  <span className="rounded-full bg-flame px-2.5 py-0.5 text-xs font-bold text-night">DEBUG</span>
+                  Simulated run: not saved, and not shareable to Strava.
+                </p>
+              ) : (
+                <ShareToStrava
+                  route={route}
+                  session={session}
+                  posM={pos}
+                  title={share?.title}
+                  description={share?.description}
+                />
+              )}
               <button
                 type="button"
                 onClick={runner.closeSummary}
