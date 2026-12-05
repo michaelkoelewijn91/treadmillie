@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { km } from "~/lib/format";
 import type { GpxRoute } from "~/lib/gpx";
-import type { StoredStage } from "~/lib/storage";
+import { RELIEF_MAX, RELIEF_MIN, type StoredStage } from "~/lib/storage";
 import { Flyover, type FlyoverMarker } from "./Flyover";
 import { ProfileChart } from "./ProfileChart";
 
@@ -68,6 +68,7 @@ export function FlyoverStage({
         mode={stage.mode}
         imagery={stage.imagery}
         lite={lite}
+        relief={stage.relief}
         markers={markers}
         className="absolute inset-0"
       />
@@ -106,6 +107,7 @@ export function FlyoverStage({
           >
             {IMAGERY[imageryIdx][1] === "Satellite" ? "Sat" : IMAGERY[imageryIdx][1]}
           </button>
+          <ReliefControl value={stage.relief} onChange={(relief) => onStage({ ...stage, relief })} />
           <button
             type="button"
             onClick={() => onStage({ ...stage, detail: lite ? "hd" : "lite" })}
@@ -135,6 +137,49 @@ export function FlyoverStage({
         />
       </div>
     </>
+  );
+}
+
+/** A pill showing the terrain exaggeration that opens a slider above it. */
+function ReliefControl({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const [open, setOpen] = useState(false);
+  const shown = `${value.toFixed(1)}×`;
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-label={`Relief ${shown}. Tap to change how much the terrain is raised.`}
+        title="Relief: how much the terrain is raised"
+        className={pill}
+      >
+        <span className="hidden sm:inline">Relief </span>
+        {shown}
+      </button>
+      {open && (
+        <div className="absolute right-0 bottom-12 flex w-56 flex-col gap-2 rounded-2xl bg-night/95 p-3 text-[13px] text-haze shadow-lg">
+          <label htmlFor="fly-relief" className="flex justify-between font-semibold">
+            <span>Relief</span>
+            <span className="text-white">{shown}</span>
+          </label>
+          <input
+            id="fly-relief"
+            type="range"
+            min={RELIEF_MIN}
+            max={RELIEF_MAX}
+            step={0.1}
+            value={value}
+            onChange={(e) => onChange(Number(e.target.value))}
+            className="w-full accent-lime"
+          />
+          <div className="flex justify-between text-[11px] text-mist">
+            <span>True height</span>
+            <span>Dramatic</span>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 

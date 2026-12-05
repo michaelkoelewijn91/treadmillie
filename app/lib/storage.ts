@@ -91,6 +91,8 @@ export interface StoredStage {
   imagery: "map" | "night" | "satellite";
   /** "auto" picks lite on small screens */
   detail: "auto" | "hd" | "lite";
+  /** 3D terrain exaggeration, 1 = true height */
+  relief: number;
 }
 const STAGE_KEY = "trailrunner:stage";
 export const DEFAULT_STAGE: StoredStage = {
@@ -98,9 +100,14 @@ export const DEFAULT_STAGE: StoredStage = {
   mode: "chase",
   imagery: "map",
   detail: "auto",
+  relief: 1.4,
 };
-export const loadStage = (): StoredStage => ({
-  ...DEFAULT_STAGE,
-  ...get<Partial<StoredStage>>(STAGE_KEY),
-});
+/** The relief slider's range. */
+export const RELIEF_MIN = 1;
+export const RELIEF_MAX = 2.5;
+export const loadStage = (): StoredStage => {
+  const s = { ...DEFAULT_STAGE, ...get<Partial<StoredStage>>(STAGE_KEY) };
+  const r = Number(s.relief);
+  return { ...s, relief: Number.isFinite(r) ? Math.min(Math.max(r, RELIEF_MIN), RELIEF_MAX) : DEFAULT_STAGE.relief };
+};
 export const storeStage = (s: StoredStage) => set(STAGE_KEY, s);
