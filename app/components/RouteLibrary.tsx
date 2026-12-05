@@ -238,7 +238,7 @@ function RouteRow(p: { r: LibraryRoute; loaded: boolean; runner: Inclinist; onLo
 
   return (
     <li
-      className={`flex items-center rounded-2xl bg-raised pr-1 transition-colors hover:bg-[#2b3274] sm:gap-1 sm:pr-1.5 ${loaded ? "outline-2 outline-lime" : ""}`}
+      className={`flex items-center rounded-2xl bg-raised pr-1 transition-colors hover:bg-raised-hi sm:gap-1 sm:pr-1.5 ${loaded ? "outline-2 outline-lime" : ""}`}
     >
       <button
         type="button"

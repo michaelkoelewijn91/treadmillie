@@ -92,7 +92,7 @@ export function SummaryView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
             hr={session.samples}
             look="flat"
             fill={finished ? "var(--color-raised)" : "var(--color-hill)"}
-            doneFill="#2c3170"
+            doneFill="var(--color-done)"
             padTop={40}
             padBottom={10}
             label={

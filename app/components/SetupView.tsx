@@ -10,14 +10,20 @@ import { RouteLibraryButton } from "./RouteLibrary";
 import { KmAxis, ProfileChart } from "./ProfileChart";
 import { SetupScene } from "./scenes";
 import { btn, Chip, FileButton, Strong } from "./ui";
-import { usePartOfDay } from "./usePartOfDay";
 import { ZonesSetting } from "./ZonesDialog";
+
+/** "tonight's" at night, "today's" while it's light, switched by CSS so it never flashes. */
+const Tonight = ({ cap = false }: { cap?: boolean }) => (
+  <>
+    <span className="sky-night">{cap ? "Tonight's" : "tonight's"}</span>
+    <span className="sky-lit">{cap ? "Today's" : "today's"}</span>
+  </>
+);
 
 const GPX_ACCEPT = ".gpx,application/gpx+xml";
 
 export function SetupView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
   const route = s.route;
-  const partOfDay = usePartOfDay();
   const canStart = !!route && (s.treadmillCanControl || s.watchConnected || !!s.sim);
   const ready = [s.treadmillConnected, s.watchConnected, !!route].filter(Boolean).length;
 
@@ -34,25 +40,25 @@ export function SetupView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
           <h1 className="relative mt-14 text-[clamp(44px,5vw,64px)] leading-none font-extrabold tracking-[-0.03em] [overflow-wrap:anywhere]">
             {route && s.boss ? (
               <>
-                {partOfDay === "night" ? "Tonight's" : "Today's"} boss:
+                <Tonight cap /> boss:
                 <br />
                 <span className="text-flame">{s.boss.def.name}.</span>
               </>
             ) : route ? (
               <>
-                {partOfDay === "night" ? "Tonight's" : "Today's"} stage:
+                <Tonight cap /> stage:
                 <br />
                 <span className="text-lime">{route.name}.</span>
               </>
             ) : (
               <>
-                Pick {partOfDay === "night" ? "tonight's" : "today's"}
+                Pick <Tonight />
                 <br />
                 <span className="text-lime">stage.</span>
               </>
             )}
           </h1>
-          <p className="relative mt-4.5 max-w-[380px] text-lg leading-[1.45] text-haze">
+          <p className="relative mt-4.5 max-w-[380px] text-lg leading-[1.45] text-haze [[data-sky=day]_&]:text-white">
             Load a route, link your gear, and the treadmill climbs with you.
           </p>
           {route && (
@@ -304,7 +310,10 @@ function MiniProfile({ s }: { s: Snapshot }) {
           <>
             <span
               className="absolute -translate-x-1/2 -translate-y-[120%] text-xs font-semibold whitespace-nowrap"
-              style={{ left: `${clampPct(geo.left(top.d))}%`, top: `${geo.top(top.ele)}%` }}
+              style={{
+                left: `${clampPct(geo.left(top.d))}%`,
+                top: `${geo.top(top.ele)}%`,
+              }}
             >
               ▲ {Math.round(top.ele)} m
             </span>

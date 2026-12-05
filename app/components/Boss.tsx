@@ -201,7 +201,7 @@ function TowerCard(p: {
                 disabled={!open}
                 onClick={() => p.onPick(b)}
                 aria-label={`Floor ${floor}: ${b.name}${open ? "" : " (locked)"}`}
-                className={`flex w-full items-center gap-3 rounded-2xl bg-panel px-3 py-2.5 text-left enabled:cursor-pointer enabled:hover:bg-[#222862] disabled:opacity-55 ${p.loadedId === b.id ? "outline-2 outline-lime" : ""}`}
+                className={`flex w-full items-center gap-3 rounded-2xl bg-panel px-3 py-2.5 text-left enabled:cursor-pointer enabled:hover:bg-panel-hi disabled:opacity-55 ${p.loadedId === b.id ? "outline-2 outline-lime" : ""}`}
               >
                 <span className="flex size-8 flex-none items-center justify-center rounded-xl bg-night text-[13px] font-bold text-haze">
                   {open ? floor : <LockIcon size={14} />}
