@@ -315,7 +315,7 @@ export function RunView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
             <div className="grid grid-cols-2 gap-2.5">{stats(true)}</div>
           </div>
 
-          <div className="pointer-events-none absolute top-[100px] right-[460px] left-[424px] z-[3] flex flex-col items-center gap-2.5">
+          <div className="pointer-events-none absolute top-[100px] right-[446px] left-[424px] z-[3] flex flex-col items-center gap-2.5">
             {statusMsg("bg-night/85 backdrop-blur-md")}
             {s.boss && <BossHud s={s} besideSwitch={false} />}
             <div className="flex flex-wrap justify-center gap-2">
@@ -324,7 +324,7 @@ export function RunView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
             </div>
           </div>
 
-          <div className="absolute top-[100px] right-8 z-[3] flex w-[404px] flex-col items-end gap-3">
+          <div className="absolute top-[100px] right-8 z-[3] flex w-[390px] flex-col items-end gap-3">
             {viewToggle}
             <InclinePanel s={s} runner={runner} overlay />
           </div>
