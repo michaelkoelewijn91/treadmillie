@@ -50,12 +50,11 @@ export interface Settings {
   scale: string;
   maxInc: string;
   minInc: string;
-  ahead: string;
   /** optional heart-rate zones; zone info only shows when these are set */
   hrZones: HrZones | null;
 }
 
-/** Incline scale limits, in %, shared by the setup field and the run screen's stepper. */
+/** Incline scale limits, in %, for the run screen's stepper. */
 export const SCALE_MIN = 10;
 export const SCALE_MAX = 150;
 /** The incline scale as a factor, kept within the limits (older saved settings may hold up to 200%). */
@@ -67,7 +66,6 @@ export const DEFAULT_SETTINGS: Settings = {
   scale: "100",
   maxInc: "40",
   minInc: "-3",
-  ahead: "30", // ~10 s at 10 km/h, so changes held back by the 10 s gap still land on time
   hrZones: null,
 };
 
@@ -374,7 +372,8 @@ export class Inclinist {
       this.debugOn = readDebugFlag();
       const saved = loadStoredSettings<Settings>();
       if (saved) {
-        const { maxHr: _old, ...rest } = saved as Partial<Settings> & { maxHr?: unknown }; // maxHr: replaced by zones
+        // maxHr: replaced by zones; ahead: the look-ahead setting was removed
+        const { maxHr: _old, ahead: _ahead, ...rest } = saved as Partial<Settings> & { maxHr?: unknown; ahead?: unknown };
         this.settings = { ...this.settings, ...rest, hrZones: parseZones(rest.hrZones) };
       }
       const r = loadStoredRoute();
@@ -977,13 +976,13 @@ export class Inclinist {
   private async tick() {
     if (!this.following || !this.route || this.session?.state !== "running") return;
     this.recordSample();
-    this.currentGrade = gradeAt(this.route, this.routeDist);
+    const grade = gradeAt(this.route, this.routeDist);
+    this.currentGrade = grade;
     if (this.inclineAuto) {
       const s = this.settings;
       const { range, minI, maxI } = this.inclineLimits();
       const scale = scaleFactor(s);
-      const ahead = num(s.ahead, 0);
-      let t = gradeAt(this.route, this.routeDist + ahead) * scale; // look ahead: incline motors are slow
+      let t = grade * scale; // the route right where you are
       t = Math.min(Math.max(t, minI), maxI);
       t = Math.round(t / range.step) * range.step;
       this.targetIncline = t;

@@ -1,4 +1,4 @@
-import { num, signed } from "~/lib/format";
+import { signed } from "~/lib/format";
 import { gradeAt, type GpxRoute } from "~/lib/gpx";
 import { ascentBetween, avgGrade, eleAt, gradeAhead, STEEP_GRADE } from "~/lib/route-analysis";
 import { SCALE_MAX, SCALE_MIN, scaleFactor, type Snapshot, type Inclinist } from "~/lib/inclinist";
@@ -26,17 +26,16 @@ export function InclinePanel({
   const step = Math.max(s.incRange.step, 0.5);
   const canControl = s.treadmillCanControl;
   const st = s.settings;
-  const ahead = num(st.ahead, 0);
   const scale = scaleFactor(st);
   const maxI = Math.min(Number(st.maxInc), s.incRange.max);
   const minI = Math.max(Number(st.minInc), s.incRange.min);
-  const wanted = gradeAt(route, s.routeDist + ahead) * scale;
+  const wanted = routeHere * scale;
 
   let why: string;
   if (!canControl) why = "This treadmill only reports its incline; set it by hand on the console.";
   else if (!s.inclineAuto) why = "Set by hand. Tap the middle button to follow the route again.";
   else {
-    why = ahead > 0 ? `Follows the route ${ahead} m ahead, because the motor needs a moment.` : "Follows the route.";
+    why = "Follows the route.";
     if (scale !== 1) why += ` Scaled to ${Math.round(scale * 100)}%.`;
     if (wanted > maxI) why += ` Capped at your max of ${signed(maxI, 1)}%.`;
     else if (wanted < minI) why += ` Held at your min of ${signed(minI, 1)}%.`;

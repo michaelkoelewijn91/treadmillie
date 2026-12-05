@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { km, signed } from "~/lib/format";
 import { capWarnings, estimateHours, summit } from "~/lib/route-analysis";
-import { SCALE_MAX, SCALE_MIN, scaleFactor, type Settings, type Snapshot, type SourceSetting, type Inclinist } from "~/lib/inclinist";
+import { scaleFactor, type Settings, type Snapshot, type SourceSetting, type Inclinist } from "~/lib/inclinist";
 import { ArrowRightIcon, CheckIcon, Logo, PlayIcon, RouteIcon, TreadmillIcon, WarningIcon, WatchIcon } from "./icons";
 import { BossIntroCard, BossTowersButton, clock } from "./Boss";
 import { LogPanel } from "./LogPanel";
@@ -345,25 +345,6 @@ const INCLINE_FIELDS: {
   step: number;
   help: (s: Snapshot) => string;
 }[] = [
-  {
-    key: "scale",
-    label: "Incline scale",
-    unit: "%",
-    min: SCALE_MIN,
-    max: SCALE_MAX,
-    step: 5,
-    help: () => "Makes the route's hills gentler or steeper. At 50%, a 10% climb becomes 5%.",
-  },
-  {
-    key: "ahead",
-    label: "Look-ahead",
-    unit: "m",
-    min: 0,
-    max: 100,
-    step: 5,
-    help: () =>
-      "Sets the incline for the route this far ahead of you, so the slow incline motor is ready when the hill starts. The incline changes at most every 10 seconds to spare the motor.",
-  },
   {
     key: "minInc",
     label: "Min incline",
