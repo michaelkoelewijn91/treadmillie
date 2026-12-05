@@ -326,7 +326,7 @@ export function RunView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
 
           <div className="absolute top-[100px] right-8 z-[3] flex w-[404px] flex-col items-end gap-3">
             {viewToggle}
-            <InclinePanel s={s} runner={runner} steep={steep} overlay />
+            <InclinePanel s={s} runner={runner} overlay />
           </div>
         </div>
         {session.debug && s.sim && (
@@ -410,7 +410,7 @@ export function RunView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
         </section>
 
         <div className="flex flex-wrap gap-4.5">
-          <InclinePanel s={s} runner={runner} steep={steep} />
+          <InclinePanel s={s} runner={runner} />
           <div className="grid min-w-0 flex-[1_1_520px] grid-cols-1 gap-4.5 sm:grid-cols-2">
             {stats(false)}
           </div>
