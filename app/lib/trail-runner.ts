@@ -427,6 +427,8 @@ export class TrailRunner {
     if (!bt) return this.setStatus(NO_BLUETOOTH_MSG);
     try {
       await this.watchDev.connect(bt);
+      // connected or reconnected mid-run: the watch's distance restarts at 0
+      if (this.session) this.session.watchStart = undefined;
       this.status = (this.watchDev.name || "Watch") + " connected";
     } catch (err) {
       this.status = "Watch error: " + errorMessage(err);
