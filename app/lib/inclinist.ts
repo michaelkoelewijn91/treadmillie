@@ -680,7 +680,8 @@ export class Inclinist {
       storeSpot(this.spotKey, this.routeDist);
       this.recordToLibrary(false);
     }
-    this.setStatus("Run ended");
+    this.setStatus("Run ended." + this.stopNote());
+    void this.stopTreadmill();
   };
 
   /** Leave the summary and go back to planning. */
@@ -899,13 +900,28 @@ export class Inclinist {
       clearSpot();
       this.recordToLibrary(true);
     }
-    this.setStatus(this.boss ? "Boss defeated! Incline back to 0%." : "Route finished! Incline back to 0%.");
+    this.setStatus((this.boss ? "Boss defeated!" : "Route finished!") + this.stopNote());
+    await this.stopTreadmill();
+    this.emit();
+  }
+
+  private stopNote() {
+    return this.treadmill.canControl ? " Incline back to 0%, stopping the belt." : "";
+  }
+
+  /** The run is over: bring the incline back to 0% and stop the belt. Does nothing without control (read-only, no treadmill). */
+  private async stopTreadmill() {
+    if (!this.treadmill.canControl) return;
     try {
       await this.treadmill.setIncline(Math.max(0, this.treadmill.incRange.min));
-    } catch {
-      /* ignore */
+    } catch (e) {
+      this.log("Incline reset error: " + errorMessage(e));
     }
-    this.emit();
+    try {
+      await this.treadmill.stop();
+    } catch (e) {
+      this.log("Stop error: " + errorMessage(e));
+    }
   }
 
   /** Move along the route using the selected source. */
