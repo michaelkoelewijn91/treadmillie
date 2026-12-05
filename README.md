@@ -37,7 +37,7 @@ pnpm run deploy            # builds and deploys; prints the https://trailrunner.
 
 The Worker is still named `trailrunner` (the app's old name) on purpose: renaming it in `wrangler.jsonc` would make the next deploy create a second Worker without the custom domain or secrets. The `inclinist.com` custom domain is attached to it in the Cloudflare dashboard (Workers & Pages → trailrunner → Settings → Domains & Routes), which is why `wrangler.jsonc` has no `routes`.
 
-Browsers keep saved data (route library, settings, boss progress) per site, so inclinist.com starts empty for someone who used the workers.dev address. Move routes with **Export** in the route library on the old address and **Import** on the new one.
+Saved data (route library, settings, boss progress) lives in the browser per site, so inclinist.com and the workers.dev address each have their own.
 
 After that, `pnpm run deploy` is all you need. (Use `run`: plain `pnpm deploy` is a built-in pnpm command.) Other useful commands:
 

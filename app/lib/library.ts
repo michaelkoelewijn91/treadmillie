@@ -43,9 +43,7 @@ export interface RouteStats {
   last: RunRecord | null;
 }
 
-// Kept from the app's old name (Trailrunner): renaming the database would
-// start an empty one and hide every saved route. Nobody sees this name.
-const DB_NAME = "trailrunner";
+const DB_NAME = "inclinist";
 const DB_VERSION = 2;
 /** boss climbs: progress per climb, and the fetched route (see boss-store.ts) */
 export const BOSSES = "bosses";
@@ -230,11 +228,8 @@ export function routeStats(r: LibraryRoute): RouteStats {
 
 // ---------- export / import ----------
 
-/** Exports made before the rename say "trailrunner"; both are accepted. */
-const EXPORT_APPS = ["inclinist", "trailrunner"];
-
 interface ExportFile {
-  app: "inclinist" | "trailrunner";
+  app: "inclinist";
   kind: "route-library";
   version: 1;
   exportedAt: string;
@@ -268,7 +263,7 @@ export async function importLibrary(text: string): Promise<{ added: number; merg
   } catch {
     throw new Error("That file isn't a route library export.");
   }
-  if (!EXPORT_APPS.includes(file?.app) || file.kind !== "route-library" || !Array.isArray(file.routes))
+  if (file?.app !== "inclinist" || file.kind !== "route-library" || !Array.isArray(file.routes))
     throw new Error("That file isn't a route library export.");
 
   let added = 0;

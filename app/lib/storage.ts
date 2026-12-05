@@ -6,29 +6,11 @@ const SPOT_KEY = "inclinist:spot";
 const SETTINGS_KEY = "inclinist:settings";
 const DEBUG_KEY = "inclinist:debug";
 
-// The app used to be called Treadmillie, then Trailrunner. Data saved under an
-// old prefix is moved to the new key the first time it is read, so nothing is
-// lost. The newest old name wins if both are there.
-const LEGACY_PREFIXES = ["trailrunner:", "treadmillie:"];
-
-function migrateLegacy(storage: Storage, key: string): string | null {
-  const name = key.slice(key.indexOf(":") + 1);
-  let found: string | null = null;
-  for (const prefix of LEGACY_PREFIXES) {
-    const v = storage.getItem(prefix + name);
-    if (v === null) continue;
-    found ??= v;
-    storage.removeItem(prefix + name);
-  }
-  if (found !== null) storage.setItem(key, found);
-  return found;
-}
-
 function get<T>(key: string): T | null {
   try {
     const storage = globalThis.localStorage;
     if (!storage) return null;
-    const v = storage.getItem(key) ?? migrateLegacy(storage, key);
+    const v = storage.getItem(key);
     return v ? (JSON.parse(v) as T) : null;
   } catch {
     return null;

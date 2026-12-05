@@ -362,8 +362,7 @@ async function deriveCookieKey(secret: string): Promise<CryptoKey> {
     {
       name: "HKDF",
       hash: "SHA-256",
-      // the app's old name, kept: a new salt would sign everyone out of Strava
-      salt: new TextEncoder().encode("trailrunner"),
+      salt: new TextEncoder().encode("inclinist"),
       info: new TextEncoder().encode("strava token cookie v1"),
     },
     base,
