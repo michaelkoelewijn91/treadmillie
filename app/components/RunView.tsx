@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { NO_BLUETOOTH_MSG } from "~/lib/bluetooth";
 import { distAtTime } from "~/lib/bosses";
 import { hms, km, pace, shortDist, signed } from "~/lib/format";
 import { eleAt, nextWaypoint, steepAhead, summit } from "~/lib/route-analysis";
@@ -88,19 +89,17 @@ export function RunView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
               Treadmill
               <Dot on={s.treadmillConnected} />
             </button>
-            {(s.watchConnected || s.activeSource === "watch") && (
-              <button
-                type="button"
-                onClick={s.watchConnected ? undefined : runner.toggleWatch}
-                disabled={s.watchConnected}
-                aria-label={s.watchConnected ? "Watch linked" : "Reconnect watch"}
-                className="inline-flex h-11 items-center gap-2 rounded-full bg-panel px-4 text-sm font-medium enabled:cursor-pointer enabled:hover:bg-raised"
-              >
-                <WatchIcon className="text-pink" strokeWidth={2.4} />
-                {s.watch.battery !== undefined ? `Watch · ${s.watch.battery}%` : "Watch"}
-                <Dot on={s.watchConnected} />
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={s.watchConnected ? undefined : runner.toggleWatch}
+              disabled={s.watchConnected}
+              aria-label={s.watchConnected ? "Watch linked" : "Connect watch"}
+              className="inline-flex h-11 items-center gap-2 rounded-full bg-panel px-4 text-sm font-medium enabled:cursor-pointer enabled:hover:bg-raised"
+            >
+              <WatchIcon className="text-pink" strokeWidth={2.4} />
+              {s.watch.battery !== undefined ? `Watch · ${s.watch.battery}%` : "Watch"}
+              <Dot on={s.watchConnected} />
+            </button>
             <button type="button" onClick={runner.endRun} className={`${btn.secondary} h-12 px-5.5 text-[15px]`}>
               End run
             </button>
@@ -111,7 +110,12 @@ export function RunView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
           </div>
         </header>
 
-        {(paused || s.status.startsWith("Treadmill refused") || s.status.startsWith("Reconnect")) && (
+        {(paused ||
+          s.status.startsWith("Treadmill refused") ||
+          s.status.startsWith("Reconnect") ||
+          s.status.startsWith("Watch") ||
+          s.status.startsWith('Start "Virtual Run"') ||
+          s.status === NO_BLUETOOTH_MSG) && (
           <p role="status" className="rounded-2xl bg-raised px-4 py-3 text-sm text-haze">
             {s.status || "Paused"}
           </p>
