@@ -16,7 +16,6 @@ const MODES: [StoredStage["mode"], string, string][] = [
 const IMAGERY: [StoredStage["imagery"], string][] = [
   ["map", "Map"],
   ["night", "Night"],
-  ["satellite", "Satellite"],
 ];
 
 const SMALL = "(max-width: 640px)";
@@ -105,7 +104,7 @@ export function FlyoverStage({
             aria-label={`Map: ${IMAGERY[imageryIdx][1]}. Tap for ${IMAGERY[(imageryIdx + 1) % IMAGERY.length][1]}.`}
             className={`${pill} sm:hidden`}
           >
-            {IMAGERY[imageryIdx][1] === "Satellite" ? "Sat" : IMAGERY[imageryIdx][1]}
+            {IMAGERY[imageryIdx][1]}
           </button>
           <ReliefControl value={stage.relief} onChange={(relief) => onStage({ ...stage, relief })} />
           <button

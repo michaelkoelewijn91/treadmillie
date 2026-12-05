@@ -75,7 +75,7 @@ export const storeBuilder = (b: StoredBuilder) => set(BUILDER_KEY, b);
 export interface StoredStage {
   view: "profile" | "3d";
   mode: "chase" | "top" | "peak";
-  imagery: "map" | "night" | "satellite";
+  imagery: "map" | "night";
   /** "auto" picks lite on small screens */
   detail: "auto" | "hd" | "lite";
   /** 3D terrain exaggeration, 1 = true height */
@@ -95,7 +95,9 @@ export const RELIEF_MAX = 2.5;
 export const loadStage = (): StoredStage => {
   const s = { ...DEFAULT_STAGE, ...get<Partial<StoredStage>>(STAGE_KEY) };
   const r = Number(s.relief);
-  return { ...s, relief: Number.isFinite(r) ? Math.min(Math.max(r, RELIEF_MIN), RELIEF_MAX) : DEFAULT_STAGE.relief };
+  // Satellite was dropped: a saved choice of it (or anything unknown) goes back to Map
+  const imagery = s.imagery === "night" ? "night" : "map";
+  return { ...s, imagery, relief: Number.isFinite(r) ? Math.min(Math.max(r, RELIEF_MIN), RELIEF_MAX) : DEFAULT_STAGE.relief };
 };
 export const storeStage = (s: StoredStage) => set(STAGE_KEY, s);
 
