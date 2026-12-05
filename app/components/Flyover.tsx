@@ -15,7 +15,7 @@ import {
   angleDiff,
   bearingTo,
   easeAngle,
-  elevationGradient,
+  gradeGradient,
   follow,
   lineBetween,
   lngLatAt,
@@ -103,7 +103,7 @@ const styleSource = (imagery: FlyoverImagery) => `${OFM}${imagery === "night" ? 
 interface Lines {
   route: GeoJSON.Feature;
   done: GeoJSON.Feature;
-  /** `line-gradient` colouring the route by height, low to high */
+  /** `line-gradient` colouring the route by grade, as the Grade ahead chart does */
   colors: ExpressionSpecification;
 }
 const lineFeature = (coords: [number, number][]): GeoJSON.Feature => ({
@@ -213,7 +213,8 @@ function withFlyover(style: StyleSpecification, lines: Lines, { lite, imagery, r
       type: "line",
       source: "fly-done",
       layout: round,
-      paint: { "line-color": "#8d93e0", "line-width": 5 },
+      // dark, so it can't be mistaken for the downhill blue ahead
+      paint: { "line-color": "#262c66", "line-width": 5, "line-opacity": 0.9 },
     },
   ];
   return {
@@ -291,7 +292,7 @@ export function Flyover(props: Props) {
       const lines: Lines = {
         route: lineFeature(lineBetween(route, 0, route.total)),
         done: lineFeature(lineBetween(route, 0, live.current.distM)),
-        colors: elevationGradient(route) as ExpressionSpecification,
+        colors: gradeGradient(route) as ExpressionSpecification,
       };
       let map: MlMap;
       try {
@@ -495,7 +496,7 @@ export function Flyover(props: Props) {
           {
             route: lineFeature(lineBetween(route, 0, route.total)),
             done: lineFeature(lineBetween(route, 0, live.current.distM)),
-            colors: elevationGradient(route) as ExpressionSpecification,
+            colors: gradeGradient(route) as ExpressionSpecification,
           },
           { lite, imagery, relief: live.current.relief },
         ),

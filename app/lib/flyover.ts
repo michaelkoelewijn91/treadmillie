@@ -1,5 +1,5 @@
 import { positionAt, type GpxRoute } from "./gpx";
-import { eleAt, findClimbs } from "./route-analysis";
+import { eleAt, findClimbs, STEEP_GRADE } from "./route-analysis";
 
 // Pure helpers for the 3D flyover: geometry on the route and the smoothing
 // that turns 1-second sensor updates into a gliding camera. No browser APIs.
@@ -118,56 +118,38 @@ export function lineBetween(route: GpxRoute, a: number, b: number): [number, num
 }
 
 /**
- * Route colours from its lowest to its highest point: teal in the valleys,
- * through lime and gold to a hot pink on the tops. Clear of the blue-violet
- * used for the stretch already run, and bright on both the light and the dark map.
+ * Route colours by grade, the same bands as the Grade ahead chart: orange
+ * for steep, lime for a climb, peri-blue downhill. Flat is a pale grey-blue
+ * here (the chart's dark empty-bar colour would vanish on the Night map).
  */
-export const ELEVATION_COLORS = ["#22d3c5", "#c6f432", "#ffd34d", "#ff8a3d", "#ff4d8d"] as const;
+export const GRADE_BANDS = [
+  { min: STEEP_GRADE, color: "#ff8a3d" },
+  { min: 3, color: "#c6f432" },
+  { min: -2, color: "#c9cdeb" },
+  { min: -Infinity, color: "#8d93e0" },
+] as const;
 
-/** Spread colours over at least this many metres, so a flat route doesn't turn into a rainbow over 5 m of bumps. */
-const MIN_SPAN_M = 60;
-/** At most this many colour stops along the line. */
-const MAX_STOPS = 160;
-
-/** The route's lowest and highest point, from the smoothed heights, and the band the colours span. */
-export function elevationRange(route: GpxRoute): { min: number; max: number; lo: number; hi: number } {
-  let min = Infinity;
-  let max = -Infinity;
-  for (const e of route.ele) {
-    if (e < min) min = e;
-    if (e > max) max = e;
-  }
-  if (!Number.isFinite(min)) return { min: 0, max: 0, lo: 0, hi: MIN_SPAN_M };
-  const pad = Math.max(MIN_SPAN_M - (max - min), 0) / 2;
-  return { min, max, lo: min - pad, hi: max + pad };
-}
-
-/** The colour for a height, 0 = the band's bottom, 1 = its top. */
-export function elevationColor(t: number): string {
-  const c = ELEVATION_COLORS;
-  const x = Math.min(Math.max(t, 0), 1) * (c.length - 1);
-  const i = Math.min(Math.floor(x), c.length - 2);
-  const f = x - i;
-  const rgb = (h: string) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
-  const a = rgb(c[i]);
-  const b = rgb(c[i + 1]);
-  return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * f)).join(", ")})`;
-}
+export const gradeColor = (g: number) => GRADE_BANDS.find((b) => g >= b.min)!.color;
 
 /**
- * A MapLibre `line-gradient` for the whole route, coloured by height. The
- * source needs `lineMetrics: true`. `line-progress` runs 0–1 over the line's
- * length; over a route's few kilometres that matches metres along it closely.
+ * A MapLibre `line-gradient` for the whole route, coloured by grade in hard
+ * bands. The source needs `lineMetrics: true`. A `step` (not `interpolate`)
+ * also makes MapLibre size the colour ramp to the line, so 10 m bits stay
+ * sharp on a long route. `line-progress` runs 0–1 over the line's length;
+ * over a route's few kilometres that matches metres along it closely.
  */
-export function elevationGradient(route: GpxRoute): unknown[] {
-  const { lo, hi } = elevationRange(route);
+export function gradeGradient(route: GpxRoute): unknown[] {
   const total = Math.max(route.total, 1);
-  const n = Math.min(Math.max(Math.ceil(total / Math.max(route.step, 1)), 1), MAX_STOPS);
-  const expr: unknown[] = ["interpolate", ["linear"], ["line-progress"]];
-  for (let k = 0; k <= n; k++) {
-    const d = (total * k) / n;
-    const i = Math.min(Math.round(d / route.step), route.ele.length - 1);
-    expr.push(k / n, elevationColor(((route.ele[i] ?? lo) - lo) / (hi - lo)));
+  const n = route.grade.length;
+  let last = gradeColor(route.grade[0] ?? 0);
+  const expr: unknown[] = ["step", ["line-progress"], last];
+  for (let i = 1; i < n; i++) {
+    const c = gradeColor(route.grade[i]);
+    if (c === last) continue;
+    const at = (i * route.step) / total;
+    if (at >= 1) break;
+    expr.push(at, c);
+    last = c;
   }
   return expr;
 }
