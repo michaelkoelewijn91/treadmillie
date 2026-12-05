@@ -46,7 +46,6 @@ export type SourceSetting = "auto" | Source;
 /** Raw input values (strings, like the form fields hold them), plus optional heart-rate zones. */
 export interface Settings {
   source: SourceSetting;
-  watchCal: string;
   scale: string;
   maxInc: string;
   minInc: string;
@@ -62,7 +61,6 @@ export const scaleFactor = (s: Settings) => Math.min(Math.max(num(s.scale, 100),
 
 export const DEFAULT_SETTINGS: Settings = {
   source: "auto", // watch if connected
-  watchCal: "100",
   scale: "100",
   maxInc: "40",
   minInc: "-3",
@@ -183,7 +181,7 @@ export interface Snapshot {
 }
 
 interface Tracker {
-  /** the device's last distance reading, already calibrated */
+  /** the device's last distance reading */
   lastDist: number | null;
   lastTick: number | null;
 }
@@ -268,7 +266,7 @@ export class Inclinist {
   constructor() {
     this.treadmill = new Treadmill({
       onRecord: (d) => {
-        this.advance("treadmill", d.distanceM, d.speedKmh, 1);
+        this.advance("treadmill", d.distanceM, d.speedKmh);
         this.emit();
       },
       onDisconnect: () => {
@@ -282,7 +280,7 @@ export class Inclinist {
     });
     this.watchDev = new Watch({
       onSample: (w) => {
-        this.advance("watch", w.distanceM, w.speedKmh, this.watchCal());
+        this.advance("watch", w.distanceM, w.speedKmh);
         this.emit();
       },
       onDisconnect: () => {
@@ -294,7 +292,6 @@ export class Inclinist {
       },
       onStatus: this.setStatus,
       log: this.log,
-      calibration: () => this.watchCal(),
     });
     this.snapshot = this.buildSnapshot();
   }
@@ -372,8 +369,12 @@ export class Inclinist {
       this.debugOn = readDebugFlag();
       const saved = loadStoredSettings<Settings>();
       if (saved) {
-        // maxHr: replaced by zones; ahead: the look-ahead setting was removed
-        const { maxHr: _old, ahead: _ahead, ...rest } = saved as Partial<Settings> & { maxHr?: unknown; ahead?: unknown };
+        // maxHr: replaced by zones; ahead, watchCal: settings that were removed
+        const { maxHr: _old, ahead: _ahead, watchCal: _cal, ...rest } = saved as Partial<Settings> & {
+          maxHr?: unknown;
+          ahead?: unknown;
+          watchCal?: unknown;
+        };
         this.settings = { ...this.settings, ...rest, hrZones: parseZones(rest.hrZones) };
       }
       const r = loadStoredRoute();
@@ -405,14 +406,12 @@ export class Inclinist {
     this.logText = new Date().toLocaleTimeString() + "  " + msg + "\n" + this.logText.slice(0, 4000);
     this.emit();
   };
-  private watchCal = () => num(this.settings.watchCal, 100) / 100;
-
   /** live speed from the position source, km/h */
   private liveSpeed(): number | undefined {
     if (this.session?.debug) return this.session.state === "running" ? this.sim.speedKmh : 0;
     const watch = this.watchDev.data;
     return this.activeSource() === "watch" && watch.speedKmh !== undefined
-      ? watch.speedKmh * this.watchCal()
+      ? watch.speedKmh
       : this.treadmill.data.speedKmh;
   }
 
@@ -924,7 +923,7 @@ export class Inclinist {
   }
 
   /** Move along the route using the selected source. */
-  private advance(src: Source, distM: number | undefined, speedKmh: number | undefined, factor: number) {
+  private advance(src: Source, distM: number | undefined, speedKmh: number | undefined) {
     const now = performance.now();
     const active = this.activeSource();
     if (active !== this.lastSource) {
@@ -938,8 +937,8 @@ export class Inclinist {
     const counting = this.session?.state === "running" && !this.session.debug;
     if (distM !== undefined) {
       // count the steps between readings, so a counter that restarts at 0 doesn't send you back
-      const d = distM * factor;
-      const step = counterStep(t.lastDist, d, dtS, speedKmh === undefined ? undefined : speedKmh * factor);
+      const d = distM;
+      const step = counterStep(t.lastDist, d, dtS, speedKmh);
       if (step.kind === "restart" || step.kind === "jump")
         this.log(
           `${src === "treadmill" ? "Treadmill" : "Watch"} distance ${d < t.lastDist! ? "went back" : "jumped"} ` +
@@ -950,7 +949,7 @@ export class Inclinist {
       if (counting) this.session!.counted[src] += step.m;
     } else if (t.lastTick && speedKmh) {
       // no distance from this device: integrate speed
-      const m = ((speedKmh * factor) / 3.6) * Math.min(dtS, 5);
+      const m = (speedKmh / 3.6) * Math.min(dtS, 5);
       if (moving) this.routeDist += m;
       if (counting) this.session!.counted[src] += m;
     }

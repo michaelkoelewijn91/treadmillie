@@ -14,7 +14,7 @@ export interface WatchData extends Partial<RscData> {
   heartRate?: number;
   /** battery level in %, if the watch reports it */
   battery?: number;
-  /** calibrated distance covered since connecting, in metres */
+  /** distance covered since connecting, in metres */
   totalM?: number;
 }
 
@@ -24,8 +24,6 @@ export interface WatchEvents {
   onDisconnect: () => void;
   onStatus: (msg: string) => void;
   log: (msg: string) => void;
-  /** calibration factor, e.g. 1.0 for 100 % */
-  calibration: () => number;
 }
 
 const valueOf = (e: Event) => (e.target as BluetoothRemoteGATTCharacteristic).value!;
@@ -85,15 +83,14 @@ export class Watch {
 
   private handleRsc = (e: Event) => {
     const d: WatchData = { ...this.data, ...parseRSC(valueOf(e)) };
-    const cal = this.events.calibration();
     // the watch's own total distance (from the sensor if it sends it, otherwise from speed)
     const now = performance.now();
     if (d.distanceM !== undefined) {
       if (this.distStart === null || d.distanceM < this.distStart)
-        this.distStart = d.distanceM - (d.totalM || 0) / cal;
-      d.totalM = (d.distanceM - this.distStart) * cal;
+        this.distStart = d.distanceM - (d.totalM || 0);
+      d.totalM = d.distanceM - this.distStart;
     } else if (this.lastTick && d.speedKmh) {
-      d.totalM = (d.totalM || 0) + ((d.speedKmh * cal) / 3.6) * (Math.min(now - this.lastTick, 5000) / 1000);
+      d.totalM = (d.totalM || 0) + (d.speedKmh / 3.6) * (Math.min(now - this.lastTick, 5000) / 1000);
     }
     this.lastTick = now;
     this.data = d;

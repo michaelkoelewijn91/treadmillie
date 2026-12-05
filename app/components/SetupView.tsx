@@ -435,51 +435,9 @@ function InclineSettings({ s, onChange }: { s: Snapshot; onChange: (p: Partial<S
         ))}
       </div>
       <div className="flex flex-col gap-1.5 text-sm text-mist">
-        <InlineNumber
-          label="Watch calibration"
-          unit="%"
-          value={st.watchCal}
-          min={50}
-          max={150}
-          step={1}
-          onChange={(v) => onChange({ watchCal: v })}
-          describedBy="help-watchCal"
-        />
-        <Help id="help-watchCal">Corrects the watch's distance. If it shows 9.8 km when you ran 10 km, set 102%.</Help>
-      </div>
-      <div className="flex flex-col gap-1.5 text-sm text-mist">
         <ZonesSetting zones={st.hrZones} onChange={(z) => onChange({ hrZones: z })} />
         <Help id="help-zones">With zones, the run screen shows which zone you're in.</Help>
       </div>
     </div>
-  );
-}
-
-function InlineNumber(p: {
-  label: string;
-  unit: string;
-  value: string;
-  min: number;
-  max: number;
-  step: number;
-  onChange: (v: string) => void;
-  describedBy?: string;
-}) {
-  return (
-    <label className="inline-flex items-center gap-2">
-      {p.label}
-      <input
-        type="number"
-        inputMode="numeric"
-        value={p.value}
-        min={p.min}
-        max={p.max}
-        step={p.step}
-        onChange={(e) => p.onChange(e.target.value)}
-        aria-describedby={p.describedBy}
-        className="h-9 w-16 rounded-xl border-0 bg-raised px-2.5 text-center font-bold text-white"
-      />
-      {p.unit}
-    </label>
   );
 }
