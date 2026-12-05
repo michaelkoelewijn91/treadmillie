@@ -37,12 +37,12 @@ interface Point {
 }
 
 const STEP = 10; // resample every 10 m
-const SMOOTH = 3; // ±3 samples = ±30 m – GPS elevation is noisy
+const SMOOTH = 4; // ±4 samples = ±40 m – GPS elevation is noisy
 const GRADE_WINDOW = 2; // grade over a 40 m window
 const WAYPOINT_MAX_OFFSET = 300; // ignore waypoints further than this from the track
 const JUMP_MIN = 2; // m – a rise or drop at least this big…
 const JUMP_GRADE = 0.5; // …that is steeper than 50% between two points is a data glitch
-const JUMP_SPREAD = 200; // m – spread such a jump over at least this much of the route…
+const JUMP_SPREAD = 50; // m – spread such a jump over at least this much of the route…
 const JUMP_RAMP = 0.25; // …and so that it is never steeper than 25% on its own
 
 export function parseGpx(text: string, fileName: string): GpxRoute {
@@ -149,10 +149,12 @@ export function parseGpx(text: string, fileName: string): GpxRoute {
  * slope that the model only knows in 30–90 m squares. The height is usually
  * real, it's just bunched up in one spot: take each step steeper than
  * `JUMP_GRADE` out and add it back as an even ramp around it, at least
- * `JUMP_SPREAD` metres long and no steeper than `JUMP_RAMP`. A climb that
+ * `JUMP_SPREAD` metres long and no steeper than `JUMP_RAMP`. The ramp is
+ * kept as short as that allows, so the height stays where the file has it:
+ * a longer one moves real climbing into the flatter stretches either side. A climb that
  * really is that steep for a while (a vertical kilometre) keeps its grade,
  * because its many small steps are spread back over the same stretch; only
- * pitches shorter than about 100 m get flattened. Changes `raw[].ele` in place.
+ * pitches shorter than about 50 m get flattened. Changes `raw[].ele` in place.
  */
 function spreadJumps(raw: Point[], dist: number[]): void {
   const jumps: { at: number; dz: number; over: number }[] = [];
