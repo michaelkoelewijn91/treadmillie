@@ -46,22 +46,22 @@ export function InclinePanel({
       aria-label="Incline"
       className={
         overlay
-          ? "flex min-w-0 flex-col gap-3.5 rounded-[24px] bg-night/80 px-5 py-4 backdrop-blur-md"
+          ? "flex w-full min-w-0 flex-col gap-4.5 rounded-[28px] bg-night/80 px-6 py-5 backdrop-blur-md"
           : "flex min-w-0 flex-[1.1_1_560px] flex-col gap-5 rounded-[30px] bg-panel px-6.5 py-6"
       }
     >
-      <div className={`flex items-stretch ${overlay ? "gap-3.5" : "flex-wrap gap-6"}`}>
-        <div className={`flex flex-col gap-1.5 ${overlay ? "w-[130px] flex-none" : "flex-[1_1_240px]"}`}>
-          <p className={`font-medium text-mist ${overlay ? "text-[13px]" : "text-[15px]"}`}>Treadmill incline</p>
+      <div className={`flex items-stretch ${overlay ? "gap-4.5" : "flex-wrap gap-6"}`}>
+        <div className={`flex flex-col gap-1.5 ${overlay ? "w-[165px] flex-none" : "flex-[1_1_240px]"}`}>
+          <p className={`font-medium text-mist ${overlay ? "text-base" : "text-[15px]"}`}>Treadmill incline</p>
           <p
             className={`leading-[0.92] font-extrabold tracking-[-0.04em] text-lime ${
-              overlay ? "text-[52px]" : "text-[clamp(64px,7vw,92px)]"
+              overlay ? "text-[66px]" : "text-[clamp(64px,7vw,92px)]"
             }`}
           >
             {signed(now, 1)}
-            <span className={overlay ? "text-[26px]" : "text-[38px]"}>%</span>
+            <span className={overlay ? "text-[32px]" : "text-[38px]"}>%</span>
           </p>
-          <p className={`mt-1 text-haze ${overlay ? "text-xs" : "text-sm"}`}>
+          <p className={`mt-1 text-sm text-haze`}>
             {overlay ? "Route here" : "Route under your feet"}:{" "}
             <strong className="font-bold text-white">{signed(routeHere, 1)}%</strong>
           </p>
@@ -94,7 +94,7 @@ function InclineButtons({
   why: string;
   compact?: boolean;
 }) {
-  const round = compact ? "size-10" : "size-11.5";
+  const round = compact ? "size-12" : "size-11.5";
   return (
           <div className={`flex items-center gap-2.5 ${compact ? "" : "mt-auto pt-3"}`}>
             <button
@@ -112,7 +112,7 @@ function InclineButtons({
               disabled={!canControl || s.inclineAuto}
               onClick={runner.setInclineAuto}
               title={compact ? why : undefined}
-              className={`inline-flex ${compact ? "h-10" : "h-11.5"} flex-1 items-center justify-center gap-2 rounded-full border-2 text-sm font-bold ${
+              className={`inline-flex ${compact ? "h-12 text-base" : "h-11.5 text-sm"} flex-1 items-center justify-center gap-2 rounded-full border-2 font-bold ${
                 s.inclineAuto ? "border-lime text-lime" : "cursor-pointer border-track text-white hover:border-peri"
               } disabled:cursor-default`}
             >
@@ -164,14 +164,14 @@ function ClimbLeftCard({
 
   if (compact)
     return (
-      <div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 rounded-2xl bg-raised/70 px-3.5 py-3">
-        <p className="text-[13px] font-medium text-haze">Climbing left</p>
-        <p className="text-[34px] leading-none font-extrabold tracking-[-0.03em] text-lime">
+      <div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 rounded-2xl bg-raised/70 px-4.5 py-4">
+        <p className="text-base font-medium text-haze">Climbing left</p>
+        <p className="text-[44px] leading-none font-extrabold tracking-[-0.03em] text-lime">
           {leftM}
-          <span className="ml-1 text-base tracking-normal">m</span>
+          <span className="ml-1 text-xl tracking-normal">m</span>
         </p>
-        <p className="mt-1 text-xs text-white">+{climbed} m climbed</p>
-        <p className="text-xs text-haze">Altitude {here} m</p>
+        <p className="mt-1.5 text-sm text-white">+{climbed} m climbed</p>
+        <p className="text-sm text-haze">Altitude {here} m</p>
       </div>
     );
 
@@ -242,7 +242,7 @@ function GradeAhead({ route, d, compact = false }: { route: GpxRoute; d: number;
   const up = Math.max(STEEP_GRADE + 2, ...visible);
   const down = Math.max(0, ...visible.map((g) => -g));
   const downShare = down > 0 ? Math.max(0.25, down / (up + down)) : 0;
-  const plotH = compact ? 56 : PLOT_H;
+  const plotH = compact ? 72 : PLOT_H;
   const upH = plotH * (1 - downShare);
   const downH = plotH * downShare;
   const ticks = [0, 100, 200, 300, 400, 500];
@@ -254,7 +254,7 @@ function GradeAhead({ route, d, compact = false }: { route: GpxRoute; d: number;
   return (
     <div className={`flex flex-col ${compact ? "gap-2" : "gap-3"}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
-        <p className={`font-bold ${compact ? "text-[13px]" : "text-[15px]"}`}>
+        <p className={`font-bold ${compact ? "text-base" : "text-[15px]"}`}>
           Grade ahead{" "}
           <span className="font-medium text-mist">
             {compact
@@ -292,9 +292,9 @@ function GradeAhead({ route, d, compact = false }: { route: GpxRoute; d: number;
             const h = (g: number) => (g >= 0 ? Math.max((g / up) * upH, 2) : Math.max((-g / down) * downH, 2));
             return (
               <div key={k} className="flex min-w-0 flex-1 flex-col items-stretch pr-1">
-                <div className="flex flex-col justify-end" style={{ height: upH + 18 }}>
+                <div className="flex flex-col justify-end" style={{ height: upH + (compact ? 22 : 18) }}>
                   {label >= 0 && (
-                    <span className="mb-1 text-center text-xs font-bold text-white">{Math.round(label)}%</span>
+                    <span className={`mb-1 text-center font-bold text-white ${compact ? "text-sm" : "text-xs"}`}>{Math.round(label)}%</span>
                   )}
                   <div className="flex items-end gap-px">
                     {gs.map((g, j) => (
@@ -308,7 +308,7 @@ function GradeAhead({ route, d, compact = false }: { route: GpxRoute; d: number;
                 </div>
                 <span className="-mr-1 h-0.5 bg-line" />
                 {down > 0 && (
-                  <div className="flex flex-col" style={{ height: downH + 18 }}>
+                  <div className="flex flex-col" style={{ height: downH + (compact ? 22 : 18) }}>
                     <div className="flex items-start gap-px">
                       {gs.map((g, j) => (
                         <span
@@ -319,7 +319,7 @@ function GradeAhead({ route, d, compact = false }: { route: GpxRoute; d: number;
                       ))}
                     </div>
                     {label < 0 && (
-                      <span className="mt-1 text-center text-xs font-bold text-white">
+                      <span className={`mt-1 text-center font-bold text-white ${compact ? "text-sm" : "text-xs"}`}>
                         {signed(Math.round(label))}%
                       </span>
                     )}
@@ -331,7 +331,7 @@ function GradeAhead({ route, d, compact = false }: { route: GpxRoute; d: number;
         </div>
         <span aria-hidden="true" className="absolute top-0 bottom-0 left-0 w-0.5 bg-lime" />
       </div>
-      <div aria-hidden="true" className="relative -mt-1.5 h-5 text-xs text-mist">
+      <div aria-hidden="true" className={`relative -mt-1.5 text-mist ${compact ? "h-6 text-sm" : "h-5 text-xs"}`}>
         {ticks.map((m) => (
           <span
             key={m}
