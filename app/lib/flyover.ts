@@ -116,3 +116,58 @@ export function lineBetween(route: GpxRoute, a: number, b: number): [number, num
   out.push([end.lng, end.lat]);
   return out;
 }
+
+/**
+ * Route colours from its lowest to its highest point: teal in the valleys,
+ * through lime and gold to a hot pink on the tops. Clear of the blue-violet
+ * used for the stretch already run, and bright on both the light and the dark map.
+ */
+export const ELEVATION_COLORS = ["#22d3c5", "#c6f432", "#ffd34d", "#ff8a3d", "#ff4d8d"] as const;
+
+/** Spread colours over at least this many metres, so a flat route doesn't turn into a rainbow over 5 m of bumps. */
+const MIN_SPAN_M = 60;
+/** At most this many colour stops along the line. */
+const MAX_STOPS = 160;
+
+/** The route's lowest and highest point, from the smoothed heights, and the band the colours span. */
+export function elevationRange(route: GpxRoute): { min: number; max: number; lo: number; hi: number } {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const e of route.ele) {
+    if (e < min) min = e;
+    if (e > max) max = e;
+  }
+  if (!Number.isFinite(min)) return { min: 0, max: 0, lo: 0, hi: MIN_SPAN_M };
+  const pad = Math.max(MIN_SPAN_M - (max - min), 0) / 2;
+  return { min, max, lo: min - pad, hi: max + pad };
+}
+
+/** The colour for a height, 0 = the band's bottom, 1 = its top. */
+export function elevationColor(t: number): string {
+  const c = ELEVATION_COLORS;
+  const x = Math.min(Math.max(t, 0), 1) * (c.length - 1);
+  const i = Math.min(Math.floor(x), c.length - 2);
+  const f = x - i;
+  const rgb = (h: string) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
+  const a = rgb(c[i]);
+  const b = rgb(c[i + 1]);
+  return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * f)).join(", ")})`;
+}
+
+/**
+ * A MapLibre `line-gradient` for the whole route, coloured by height. The
+ * source needs `lineMetrics: true`. `line-progress` runs 0–1 over the line's
+ * length; over a route's few kilometres that matches metres along it closely.
+ */
+export function elevationGradient(route: GpxRoute): unknown[] {
+  const { lo, hi } = elevationRange(route);
+  const total = Math.max(route.total, 1);
+  const n = Math.min(Math.max(Math.ceil(total / Math.max(route.step, 1)), 1), MAX_STOPS);
+  const expr: unknown[] = ["interpolate", ["linear"], ["line-progress"]];
+  for (let k = 0; k <= n; k++) {
+    const d = (total * k) / n;
+    const i = Math.min(Math.round(d / route.step), route.ele.length - 1);
+    expr.push(k / n, elevationColor(((route.ele[i] ?? lo) - lo) / (hi - lo)));
+  }
+  return expr;
+}
