@@ -207,3 +207,24 @@ export const BoltIcon = (p: IconProps) => (
     <path d="M13 2.5 4.5 14H12l-1 7.5L19.5 10H12z" />
   </Stroke>
 );
+
+export const SoundIcon = ({ on = true, ...p }: IconProps & { on?: boolean }) => (
+  <Stroke {...p}>
+    <path d="M4 9v6h4l5 4V5L8 9H4z" />
+    {on ? (
+      <>
+        <path d="M16.5 8.5a5 5 0 0 1 0 7" />
+        <path d="M19.5 5.5a9 9 0 0 1 0 13" />
+      </>
+    ) : (
+      <path d="m17 9 5 6M22 9l-5 6" />
+    )}
+  </Stroke>
+);
+
+export const VideoIcon = (p: IconProps) => (
+  <Stroke {...p}>
+    <rect x="3" y="5" width="18" height="14" rx="3" />
+    <path d="m10 9 5 3-5 3z" />
+  </Stroke>
+);

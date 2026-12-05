@@ -89,7 +89,7 @@ The library lives in this browser's IndexedDB (`app/lib/library.ts`: route detai
 
 ## 3D flyover
 
-The run screen's route stage has a **Profile / 3D** switch. 3D flies a camera along the route on real terrain, with [MapLibre GL JS](https://maplibre.org) (`app/components/Flyover.tsx`, geometry and smoothing in `app/lib/flyover.ts`). It is only a picture: distance still comes from the run's source (the Garmin watch over RSC when linked, otherwise the treadmill) and the incline still follows the GPX heights.
+The run screen's route stage has a **Profile / 3D / Video** switch. 3D flies a camera along the route on real terrain, with [MapLibre GL JS](https://maplibre.org) (`app/components/Flyover.tsx`, geometry and smoothing in `app/lib/flyover.ts`). It is only a picture: distance still comes from the run's source (the Garmin watch over RSC when linked, otherwise the treadmill) and the incline still follows the GPX heights.
 
 - **Cameras:** *Chase* sits about 150 m behind and 45 m above you, low enough that ridges ahead rise above the horizon; when a slope or bump in between would hide you it first comes closer, then lifts. *Top* looks straight down, heading up. *Peak* pulls back and higher and aims at the top of the next climb, keeping you in view. Distance is extrapolated at your speed between the once-a-second readings and eased every frame, as are heading, height and tilt, so the camera glides instead of jumping.
 - **No keys, no accounts.** Terrain: Mapzen's [Terrarium elevation tiles](https://registry.opendata.aws/terrain-tiles) on AWS Open Data. *Map* and *Night*: [OpenFreeMap](https://openfreemap.org) (OpenStreetMap data, no request limits).
@@ -98,6 +98,12 @@ The run screen's route stage has a **Profile / 3D** switch. 3D flies a camera al
 - **Other runners:** `Flyover` takes `markers` (`{ id, d, label, color }`, `d` in metres along the route) and glides each one like your own dot. On a boss climb, `RunView` passes the pro ghost as a gold dot.
 
 The choices (view, camera, map, detail) are kept in `localStorage`.
+
+## Video view
+
+The **Video** view plays a YouTube video full-screen behind the run's numbers (`app/components/VideoStage.tsx`, `app/lib/youtube.ts`). Paste a link in setup (under the route) or on the run screen; it's kept per route in localStorage (`inclinist:videos`), and the last one pasted is offered for routes without their own. The video starts muted (a sound button turns it on), pauses and resumes with the run, and loops at the end.
+
+It uses YouTube's official [IFrame Player API](https://developers.google.com/youtube/iframe_api_reference) (on youtube-nocookie.com) stripped down to the picture: `controls=0`, `disablekb`, `rel=0`, `playsinline`, no pointer events, cover-fitted and cropped top and bottom so YouTube's title bar and logo stay out of view, and only shown once the first frame plays. Pulling the raw stream out of YouTube instead would break YouTube's terms and breaks whenever YouTube changes. Videos whose owner blocks embedding show a message asking for another link.
 
 ## Share to Strava
 
@@ -157,7 +163,7 @@ app/
     flyover.ts        3D flyover geometry: bearings, offsets, next peak, distance smoothing
     format.ts, bluetooth.ts
   hooks/useInclinist.ts     useSyncExternalStore binding + 1 s loop
-  components/         SetupView, RouteLibrary (button + modal), RunView, Flyover + FlyoverStage (3D view), SummaryView, ShareToStrava, ProfileChart (SVG), scenes, ui, icons
+  components/         SetupView, RouteLibrary (button + modal), RunView, Flyover + FlyoverStage (3D view), VideoStage (YouTube view), SummaryView, ShareToStrava, ProfileChart (SVG), scenes, ui, icons
   routes/home.tsx     Picks the screen from the run session
   routes/builder.tsx  Route builder (BuilderView + RouteMap)
   app.css             Tailwind theme: the "night stage" palette

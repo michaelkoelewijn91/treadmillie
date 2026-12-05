@@ -3,7 +3,7 @@ import { NO_BLUETOOTH_MSG } from "~/lib/bluetooth";
 import { distAtTime } from "~/lib/bosses";
 import { hms, km, pace, shortDist, signed } from "~/lib/format";
 import { eleAt, nextWaypoint, steepAhead, summit } from "~/lib/route-analysis";
-import type { Snapshot, Inclinist } from "~/lib/inclinist";
+import { routeKey, type Snapshot, type Inclinist } from "~/lib/inclinist";
 import {
   DistanceIcon,
   FlagIcon,
@@ -16,7 +16,7 @@ import {
   WatchIcon,
 } from "./icons";
 import { zoneOf, type HrZones } from "~/lib/hr-zones";
-import { loadStage, storeStage, type StoredStage } from "~/lib/storage";
+import { loadStage, loadVideo, storeStage, storeVideo, type StoredStage } from "~/lib/storage";
 import { BossChips, BossHud } from "./Boss";
 import { DebugPanel } from "./DebugPanel";
 import type { FlyoverMarker } from "./Flyover";
@@ -26,6 +26,7 @@ import { gridSteps, ProfileChart } from "./ProfileChart";
 import { RunSky } from "./scenes";
 import { clampPct } from "./SetupView";
 import { btn, Dot, Stat } from "./ui";
+import { VideoStage } from "./VideoStage";
 import { ZONE_NAMES } from "./ZonesDialog";
 
 /** Wide enough for the full-screen run map with everything laid over it. */
@@ -63,6 +64,10 @@ export function RunView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
     storeStage(st);
   };
   const is3d = stage.view === "3d";
+  const isVideo = stage.view === "video";
+  /** 3D and Video fill the stage edge to edge; Profile draws the chart in the lower part */
+  const fullStage = is3d || isVideo;
+  const [videoUrl, setVideoUrl] = useState(() => loadVideo(routeKey(route)));
   const wide = useWide();
   // other runners for the 3D view: the boss climb's pro ghost
   const others: FlyoverMarker[] = s.boss
@@ -151,9 +156,24 @@ export function RunView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
       markers={others}
     />
   );
+  const video = (
+    <VideoStage
+      route={route}
+      posM={pos}
+      url={videoUrl}
+      onUrl={(u) => {
+        setVideoUrl(u);
+        storeVideo(routeKey(route), u);
+      }}
+      playing={!paused}
+      sound={stage.videoSound}
+      onSound={(videoSound) => setStage({ ...stage, videoSound })}
+    />
+  );
+  const stageView = is3d ? flyover : isVideo ? video : <RunSky />;
   const viewToggle = (
     <div role="radiogroup" aria-label="Route view" className="flex rounded-full bg-night/85 p-1">
-      {(["profile", "3d"] as const).map((v) => (
+      {(["profile", "3d", "video"] as const).map((v) => (
         <button
           key={v}
           type="button"
@@ -164,7 +184,7 @@ export function RunView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
             stage.view === v ? "bg-lime text-night" : "text-haze hover:text-white"
           }`}
         >
-          {v === "3d" ? "3D" : "Profile"}
+          {v === "3d" ? "3D" : v === "video" ? "Video" : "Profile"}
         </button>
       ))}
     </div>
@@ -296,12 +316,12 @@ export function RunView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
     return (
       <>
         <div className="relative h-dvh min-h-[680px] overflow-hidden bg-deep">
-          {is3d ? flyover : <RunSky />}
+          {stageView}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 top-0 z-[1] h-80 bg-linear-to-b from-night/85 via-night/45 to-transparent"
           />
-          {!is3d && profileStage("absolute inset-x-0 bottom-0 z-[1] h-[40%]")}
+          {!fullStage && profileStage("absolute inset-x-0 bottom-0 z-[1] h-[40%]")}
           <div className="absolute inset-x-0 top-0 z-[4] px-8 pt-5">{header}</div>
 
           <div className="pointer-events-none absolute top-[100px] left-8 z-[3] flex w-[360px] flex-col gap-4">
@@ -348,15 +368,11 @@ export function RunView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
         <section
           aria-label="Route"
           className={`relative overflow-hidden rounded-[32px] bg-deep ${
-            is3d ? "h-[clamp(460px,64vh,640px)]" : s.boss ? "h-[600px] sm:h-[540px] lg:h-[480px]" : "h-[420px]"
+            fullStage ? "h-[clamp(460px,64vh,640px)]" : s.boss ? "h-[600px] sm:h-[540px] lg:h-[480px]" : "h-[420px]"
           }`}
         >
-          {is3d ? (
-            flyover
-          ) : (
-            <RunSky />
-          )}
-          {s.boss && is3d && (
+          {stageView}
+          {s.boss && fullStage && (
             // a deeper shade behind the boss strip, timer and chips
             <div
               aria-hidden="true"
@@ -367,7 +383,7 @@ export function RunView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
             className={`pointer-events-none absolute z-[2] flex flex-col ${
               s.boss
                 ? "inset-x-4 top-4 gap-3 sm:inset-x-6 sm:top-6"
-                : "top-6.5 left-6 sm:left-8"
+                : "top-[76px] left-6 sm:top-6.5 sm:left-8"
             }`}
           >
             {s.boss && <BossHud s={s} />}
@@ -406,7 +422,7 @@ export function RunView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
             {elevChips}
           </div>
 
-          {!is3d && profileStage("absolute inset-x-0 bottom-0 h-[270px]")}
+          {!fullStage && profileStage("absolute inset-x-0 bottom-0 h-[270px]")}
         </section>
 
         <div className="flex flex-wrap gap-4.5">
