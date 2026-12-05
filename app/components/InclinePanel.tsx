@@ -1,10 +1,10 @@
-import { num, shortDist, signed } from "~/lib/format";
+import { num, signed } from "~/lib/format";
 import { gradeAt, type GpxRoute } from "~/lib/gpx";
-import { avgGrade, gradeAhead, STEEP_GRADE, type SteepSection } from "~/lib/route-analysis";
+import { ascentBetween, avgGrade, eleAt, gradeAhead, STEEP_GRADE } from "~/lib/route-analysis";
 import type { Snapshot, Inclinist } from "~/lib/inclinist";
 
 // The run screen's incline panel: what the treadmill is doing and why,
-// the next steep climb, and the grade over the next 500 m.
+// how much climbing is left, and the grade over the next 500 m.
 
 const AHEAD_M = 500;
 const BAR_M = 100;
@@ -12,12 +12,10 @@ const BAR_M = 100;
 export function InclinePanel({
   s,
   runner,
-  steep,
   overlay = false,
 }: {
   s: Snapshot;
   runner: Inclinist;
-  steep: SteepSection | null;
   /** smaller and see-through, for the side of the full-screen run map */
   overlay?: boolean;
 }) {
@@ -73,13 +71,7 @@ export function InclinePanel({
             <InclineButtons s={s} runner={runner} step={step} canControl={canControl} why={why} />
           )}
         </div>
-        <SteepCard
-          steep={steep}
-          ahead={canControl && s.inclineAuto ? ahead : 0}
-          maxI={maxI}
-          scale={scale}
-          compact={overlay}
-        />
+        <ClimbLeftCard route={route} d={s.routeDist} climbedM={s.session?.climbedM ?? 0} compact={overlay} />
       </div>
       {overlay && <InclineButtons s={s} runner={runner} step={step} canControl={canControl} why={why} compact />}
       <GradeAhead route={route} d={s.routeDist} compact={overlay} />
@@ -150,55 +142,36 @@ function InclineButtons({
   );
 }
 
-function SteepCard({
-  steep,
-  ahead,
-  maxI,
-  scale,
+function ClimbLeftCard({
+  route,
+  d,
+  climbedM,
   compact = false,
 }: {
-  steep: SteepSection | null;
-  ahead: number;
-  maxI: number;
-  scale: number;
+  route: GpxRoute;
+  d: number;
+  climbedM: number;
   /** no ring and fewer lines, for the run map overlay */
   compact?: boolean;
 }) {
+  const leftM = Math.round(ascentBetween(route, d, route.total));
+  const climbed = Math.round(climbedM);
+  const here = Math.round(eleAt(route, d));
   const R = 46;
   const C = 2 * Math.PI * R;
-  const onIt = !!steep && steep.inM < 10;
-  // the ring fills up as the climb gets closer: empty at 500 m, full when you're on it
-  const fillFrac = steep ? 1 - Math.min(steep.inM / 500, 1) : 0;
-  const capped = !!steep && steep.peak * scale > maxI;
+  // the ring fills up with the climbing done so far
+  const fillFrac = climbed + leftM > 0 ? climbed / (climbed + leftM) : 1;
 
   if (compact)
     return (
       <div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 rounded-2xl bg-raised/70 px-3.5 py-3">
-        <p className="text-[13px] font-medium text-haze">
-          {!steep ? "Next steep climb" : onIt ? "On a steep climb" : "Next steep climb"}
+        <p className="text-[13px] font-medium text-haze">Climbing left</p>
+        <p className="text-[34px] leading-none font-extrabold tracking-[-0.03em] text-lime">
+          {leftM}
+          <span className="ml-1 text-base tracking-normal">m</span>
         </p>
-        {steep ? (
-          <>
-            <p className="text-[34px] leading-none font-extrabold tracking-[-0.03em] text-flame">
-              {Math.round(steep.peak)}%
-            </p>
-            <p className="mt-1 text-xs text-white">
-              {onIt ? `${shortDist(steep.lengthM)} left` : `In ${shortDist(steep.inM)} · ${shortDist(steep.lengthM)} long`}
-            </p>
-            {capped && <p className="text-xs text-haze">Treadmill max {signed(maxI, 0)}%</p>}
-          </>
-        ) : (
-          <p className="text-sm font-bold">None in the next km</p>
-        )}
-      </div>
-    );
-
-  if (!steep)
-    return (
-      <div className="flex flex-[1_1_240px] flex-col justify-center gap-1.5 rounded-3xl bg-raised p-5">
-        <p className="text-[15px] font-medium text-haze">Next steep climb</p>
-        <p className="text-[28px] leading-tight font-extrabold">None in the next km</p>
-        <p className="text-sm text-haze">No stretch of {STEEP_GRADE}% or steeper coming up.</p>
+        <p className="mt-1 text-xs text-white">+{climbed} m climbed</p>
+        <p className="text-xs text-haze">Altitude {here} m</p>
       </div>
     );
 
@@ -212,7 +185,7 @@ function SteepCard({
             cy="54"
             r={R}
             fill="none"
-            stroke="var(--color-flame)"
+            stroke="var(--color-lime)"
             strokeWidth="10"
             strokeLinecap="round"
             strokeDasharray={`${Math.max(fillFrac * C, 1)} ${C}`}
@@ -221,28 +194,18 @@ function SteepCard({
           />
         </svg>
         <span className="absolute inset-0 flex flex-col items-center justify-center leading-none">
-          {onIt ? (
-            <span className="text-lg font-extrabold text-flame">on it</span>
-          ) : (
-            <>
-              <span className="text-[26px] font-extrabold">{shortDist(steep.inM).split(" ")[0]}</span>
-              <span className="mt-1 text-xs text-haze">{shortDist(steep.inM).split(" ")[1]} away</span>
-            </>
-          )}
+          <span className="text-[26px] font-extrabold">{Math.round(fillFrac * 100)}%</span>
+          <span className="mt-1 text-xs text-haze">climbed</span>
         </span>
       </div>
       <div className="min-w-0">
-        <p className="text-[15px] font-medium text-haze">{onIt ? "You're on a steep climb" : "Next steep climb"}</p>
-        <p className="text-[52px] leading-none font-extrabold tracking-[-0.03em] text-flame">
-          {Math.round(steep.peak)}%
+        <p className="text-[15px] font-medium text-haze">Climbing left</p>
+        <p className="text-[52px] leading-none font-extrabold tracking-[-0.03em] text-lime">
+          {leftM}
+          <span className="ml-1.5 text-2xl tracking-normal">m</span>
         </p>
-        <p className="mt-1.5 text-sm text-white">
-          {onIt
-            ? `${shortDist(steep.lengthM)} left`
-            : `Starts in ${shortDist(steep.inM)} · ${shortDist(steep.lengthM)} long`}
-        </p>
-        {capped && <p className="text-sm text-haze">The treadmill tops out at {signed(maxI, 0)}%.</p>}
-        {!onIt && ahead > 0 && <p className="text-sm text-haze">The incline starts rising {ahead} m before it.</p>}
+        <p className="mt-1.5 text-sm text-white">+{climbed} m climbed so far</p>
+        <p className="text-sm text-haze">Altitude {here} m</p>
       </div>
     </div>
   );
@@ -282,7 +245,8 @@ function GradeAhead({ route, d, compact = false }: { route: GpxRoute; d: number;
   const plotH = compact ? 56 : PLOT_H;
   const upH = plotH * (1 - downShare);
   const downH = plotH * downShare;
-  const ticks = [0, 100, 200, 300, 400, 500];
+  // the map overlay is too narrow for both "400 m" and "500 m"
+  const ticks = compact ? [0, 100, 200, 300, 500] : [0, 100, 200, 300, 400, 500];
   const labels = groups.map((_, k) => avgGrade(route, startM + k * BAR_M, startM + (k + 1) * BAR_M));
   const aheadAvg = avgGrade(route, d, d + AHEAD_M);
   const shift = ((d - startM) / (count * BAR_M)) * 100; // % of the strip's own width
