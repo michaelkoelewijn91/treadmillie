@@ -17,7 +17,7 @@ import {
 } from "./icons";
 import { zoneOf, type HrZones } from "~/lib/hr-zones";
 import { loadStage, storeStage, type StoredStage } from "~/lib/storage";
-import { BossBar } from "./Boss";
+import { BossChips, BossHud } from "./Boss";
 import { DebugPanel } from "./DebugPanel";
 import type { FlyoverMarker } from "./Flyover";
 import { FlyoverStage } from "./FlyoverStage";
@@ -125,12 +125,12 @@ export function RunView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
           </p>
         )}
 
-        {s.boss && <BossBar s={s} />}
-
         {/* route stage */}
         <section
           aria-label="Route"
-          className={`relative overflow-hidden rounded-[32px] bg-deep ${is3d ? "h-[clamp(460px,64vh,640px)]" : "h-[420px]"}`}
+          className={`relative overflow-hidden rounded-[32px] bg-deep ${
+            is3d ? "h-[clamp(460px,64vh,640px)]" : s.boss ? "h-[600px] sm:h-[540px] lg:h-[480px]" : "h-[420px]"
+          }`}
         >
           {is3d ? (
             <FlyoverStage
@@ -145,14 +145,39 @@ export function RunView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
           ) : (
             <RunSky />
           )}
-          <div className="pointer-events-none absolute top-6.5 left-6 z-[2] sm:left-8">
-            <p className="text-[15px] font-medium text-mist">{paused ? "Paused at" : "Elapsed"}</p>
-            <p className="text-[clamp(56px,7vw,88px)] leading-none font-extrabold tracking-[-0.035em]">
-              {hms(session.elapsedS)}
-            </p>
-            <p className="mt-1.5 text-[15px] text-mist">
-              {finishS ? `Finish ≈ ${hms(finishS)} at this pace` : "Finish time shows after a minute"}
-            </p>
+          {s.boss && is3d && (
+            // a deeper shade behind the boss strip, timer and chips
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 z-[1] h-80 bg-linear-to-b from-night/70 via-night/35 to-transparent"
+            />
+          )}
+          <div
+            className={`pointer-events-none absolute z-[2] flex flex-col ${
+              s.boss
+                ? "inset-x-4 top-4 gap-3 sm:inset-x-6 sm:top-6"
+                : "top-6.5 left-6 sm:left-8"
+            }`}
+          >
+            {s.boss && <BossHud s={s} />}
+            <div className={s.boss ? "sm:px-2" : ""}>
+              <p className="text-[15px] font-medium text-mist">{paused ? "Paused at" : "Elapsed"}</p>
+              <p
+                className={`leading-none font-extrabold tracking-[-0.035em] ${
+                  s.boss ? "text-[clamp(44px,6vw,76px)]" : "text-[clamp(56px,7vw,88px)]"
+                }`}
+              >
+                {hms(session.elapsedS)}
+              </p>
+              <p className={`mt-1.5 text-mist ${s.boss ? "text-sm sm:text-[15px]" : "text-[15px]"}`}>
+                {finishS ? `Finish ≈ ${hms(finishS)} at this pace` : "Finish time shows after a minute"}
+              </p>
+            </div>
+            {s.boss && (
+              <div className="flex flex-wrap gap-1.5 sm:px-2 lg:hidden">
+                <BossChips s={s} compact />
+              </div>
+            )}
           </div>
           <div className="absolute top-6 right-5 z-[3] flex flex-col items-end gap-2.5 sm:top-7 sm:right-7">
             <div role="radiogroup" aria-label="Route view" className="flex rounded-full bg-night/85 p-1">
@@ -172,7 +197,16 @@ export function RunView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
               ))}
             </div>
           </div>
-          <div className="absolute top-[76px] right-7 z-[2] hidden gap-2.5 sm:flex">
+          <div
+            className={`pointer-events-none absolute right-7 z-[2] hidden gap-2.5 sm:flex ${
+              s.boss ? "top-[84px] flex-col items-end" : "top-[76px]"
+            }`}
+          >
+            {s.boss && (
+              <div className="hidden flex-col items-end gap-2.5 text-mist lg:flex">
+                <BossChips s={s} />
+              </div>
+            )}
             <span className="rounded-2xl bg-night px-3.5 py-2.5 text-sm text-mist">
               Elevation <strong className="font-bold text-white">{Math.round(eleAt(route, pos))} m</strong>
             </span>

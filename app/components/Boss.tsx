@@ -12,7 +12,6 @@ import {
 } from "~/lib/bosses";
 import { bestAttempt, bestRank, isDefeated, listBossRecords, onBossChange, type BossRecord } from "~/lib/boss-store";
 import { hms, km, minSec, shortDist } from "~/lib/format";
-import { eleAt } from "~/lib/route-analysis";
 import type { Snapshot, Inclinist } from "~/lib/inclinist";
 import { ArrowLeftIcon, BoltIcon, CloseIcon, FlagIcon, LockIcon, MountainIcon } from "./icons";
 import { KmAxis, ProfileChart } from "./ProfileChart";
@@ -405,97 +404,135 @@ function Target({ rank, value }: { rank: Rank; value: string }) {
 
 // ---------- run: the boss bar ----------
 
-export function BossBar({ s }: { s: Snapshot }) {
+/** Live numbers for the boss strip on the run screen. */
+function bossLive(s: Snapshot) {
   const boss = s.boss!;
   const route = s.route!;
-  const session = s.session!;
   const { plan } = boss;
   const pos = s.routeDist;
-  const t = boss.carriedS + session.elapsedS;
-  const hp = bossHealth(route, pos);
-  const ghostBehindS = Math.round(t - timeAtDist(route, plan.ghost, pos));
-  const silverBehindS = Math.round(t - timeAtDist(route, plan.silver, pos));
+  const t = boss.carriedS + s.session!.elapsedS;
   const ghostM = distAtTime(route, plan.ghost, t);
   const attack =
     plan.attacks.find((a) => pos >= a.startM && pos < a.endM) ??
     plan.attacks.find((a) => a.startM > pos && a.startM - pos <= ATTACK_WARNING_M);
-  const inAttack = !!attack && pos >= attack.startM;
-  const nextCp = plan.landmarks.find((l) => l.checkpoint && l.d > pos);
-  const nextMark = plan.landmarks.find((l) => l.d > pos + 5);
+  return {
+    name: boss.def.name,
+    pos,
+    t,
+    hp: bossHealth(route, pos),
+    ghostBehindS: Math.round(t - timeAtDist(route, plan.ghost, pos)),
+    silverBehindS: Math.round(t - timeAtDist(route, plan.silver, pos)),
+    ghostAheadM: Math.max(0, ghostM - pos),
+    attack,
+    inAttack: !!attack && pos >= attack.startM,
+    nextCp: plan.landmarks.find((l) => l.checkpoint && l.d > pos),
+    nextMark: plan.landmarks.find((l) => l.d > pos + 5),
+  };
+}
 
+/** The boss's name, health and time, and any attack warning: laid over the top of the run map. */
+export function BossHud({ s }: { s: Snapshot }) {
+  const b = bossLive(s);
+  const { attack, pos } = b;
   return (
-    <section aria-label="Boss" className="flex flex-col gap-3 rounded-[28px] bg-panel px-6 py-4.5">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-        <p className="flex items-center gap-2 text-[17px] font-extrabold">
-          <MountainIcon size={18} className="text-flame" />
-          {boss.def.name}
+    <section aria-label="Boss" className="flex flex-col gap-2">
+      {/* stops short of the run map's view switch in the top right */}
+      <div className="mr-[134px] flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-2xl bg-night/80 px-4 py-2.5 backdrop-blur-sm sm:mr-[140px]">
+        <p className="flex min-w-0 items-center gap-2 text-[15px] font-extrabold sm:text-base">
+          <MountainIcon size={17} className="shrink-0 text-flame" />
+          <span className="truncate">{b.name}</span>
         </p>
         <div
-          className="h-4 min-w-[160px] flex-1 overflow-hidden rounded-full bg-track"
+          className="order-last h-3 w-full overflow-hidden rounded-full bg-track sm:order-none sm:h-3.5 sm:w-auto sm:min-w-[120px] sm:flex-1"
           role="meter"
           aria-label="Boss health"
           aria-valuemin={0}
           aria-valuemax={100}
-          aria-valuenow={Math.round(hp * 100)}
+          aria-valuenow={Math.round(b.hp * 100)}
         >
           <div
             className="h-full rounded-full bg-gradient-to-r from-flame to-pink transition-[width] duration-700"
-            style={{ width: `${hp * 100}%` }}
+            style={{ width: `${b.hp * 100}%` }}
           />
         </div>
-        <span className="text-sm font-bold text-haze">{Math.round(hp * 100)}% HP</span>
-        <span className="text-sm text-mist">
-          Boss time <strong className="font-bold text-white">{clock(t)}</strong>
+        <span className="ml-auto text-[13px] font-bold whitespace-nowrap text-haze sm:ml-0 sm:text-sm">
+          {Math.round(b.hp * 100)}%<span className="hidden sm:inline"> HP</span>
+        </span>
+        <span className="text-[13px] whitespace-nowrap text-mist sm:text-sm">
+          <span className="hidden sm:inline">Boss time </span>
+          <strong className="font-bold text-white">{clock(b.t)}</strong>
         </span>
       </div>
       {attack && (
         <p
           role="alert"
-          className={`flex items-center gap-2 rounded-2xl px-4 py-2.5 text-[15px] font-bold ${inAttack ? "bg-flame text-night" : "bg-warn-bg text-warn"}`}
+          className={`flex items-center gap-2 self-start rounded-2xl px-4 py-2 text-sm font-bold sm:text-[15px] ${b.inAttack ? "bg-flame text-night" : "bg-warn-bg text-warn"}`}
         >
-          <BoltIcon size={18} />
-          {inAttack
+          <BoltIcon size={18} className="shrink-0" />
+          {b.inAttack
             ? `Attack! ${Math.round(attack.grade)}% for ${shortDist(attack.endM - pos)} more. Hold on.`
             : `Attack in ${shortDist(attack.startM - pos)}: ${Math.round(attack.grade)}% for ${shortDist(attack.endM - attack.startM)}`}
         </p>
       )}
-      <div className="flex flex-wrap gap-2.5 text-sm text-mist">
-        <span className="rounded-2xl bg-raised px-3.5 py-2">
-          <RankPill rank="gold" className="mr-2" />
-          {ghostBehindS > 0 ? (
-            <>
-              Ghost is <strong className="font-bold text-white">{clock(ghostBehindS)}</strong> ahead (
-              {shortDist(Math.max(0, ghostM - pos))})
-            </>
-          ) : (
-            <>
-              You lead the ghost by <strong className="font-bold text-lime">{clock(-ghostBehindS)}</strong>
-            </>
-          )}
-        </span>
-        <span className="rounded-2xl bg-raised px-3.5 py-2">
-          <RankPill rank="silver" className="mr-2" />
-          {silverBehindS > 0 ? (
-            <>
-              <strong className="font-bold text-white">{clock(silverBehindS)}</strong> behind target
-            </>
-          ) : (
-            <>
-              <strong className="font-bold text-lime">{clock(-silverBehindS)}</strong> under target
-            </>
-          )}
-        </span>
-        {nextMark && (
-          <span className="rounded-2xl bg-raised px-3.5 py-2">
-            {nextMark.name} in <strong className="font-bold text-white">{shortDist(nextMark.d - pos)}</strong>
-            {nextCp && nextCp !== nextMark && ` · checkpoint ${nextCp.name} in ${shortDist(nextCp.d - pos)}`}
-            {nextCp === nextMark && " (checkpoint)"}
-          </span>
-        )}
-        <span className="rounded-2xl bg-raised px-3.5 py-2">
-          Elevation <strong className="font-bold text-white">{Math.round(eleAt(route, pos))} m</strong>
-        </span>
-      </div>
     </section>
+  );
+}
+
+/** Gold ghost, Silver target and the next landmark, as small chips over the run map. */
+export function BossChips({ s, compact = false }: { s: Snapshot; compact?: boolean }) {
+  const b = bossLive(s);
+  const { pos, nextMark, nextCp } = b;
+  const chip = compact
+    ? "rounded-xl bg-night/90 backdrop-blur-sm px-2.5 py-1.5 text-[13px] whitespace-nowrap text-mist"
+    : "rounded-2xl bg-night/90 backdrop-blur-sm px-3.5 py-2 text-sm whitespace-nowrap text-mist";
+  const pill = compact ? "mr-1.5 px-2 text-[11px]" : "mr-2";
+  return (
+    <>
+      <span className={chip}>
+        <RankPill rank="gold" className={pill} />
+        {b.ghostBehindS > 0 ? (
+          compact ? (
+            <>
+              Ghost <strong className="font-bold text-white">+{clock(b.ghostBehindS)}</strong>
+            </>
+          ) : (
+            <>
+              Ghost is <strong className="font-bold text-white">{clock(b.ghostBehindS)}</strong> ahead (
+              {shortDist(b.ghostAheadM)})
+            </>
+          )
+        ) : (
+          <>
+            {compact ? "Lead " : "You lead the ghost by "}
+            <strong className="font-bold text-lime">{clock(-b.ghostBehindS)}</strong>
+          </>
+        )}
+      </span>
+      <span className={chip}>
+        <RankPill rank="silver" className={pill} />
+        {b.silverBehindS > 0 ? (
+          <>
+            <strong className="font-bold text-white">{clock(b.silverBehindS)}</strong> behind
+            {!compact && " target"}
+          </>
+        ) : (
+          <>
+            <strong className="font-bold text-lime">{clock(-b.silverBehindS)}</strong> under
+            {!compact && " target"}
+          </>
+        )}
+      </span>
+      {nextMark && (
+        <span className={`${chip} ${compact ? "hidden sm:inline" : ""}`}>
+          {nextMark.name} in <strong className="font-bold text-white">{shortDist(nextMark.d - pos)}</strong>
+          {nextCp === nextMark && " (checkpoint)"}
+        </span>
+      )}
+      {!compact && nextCp && nextCp !== nextMark && (
+        <span className={chip}>
+          Checkpoint {nextCp.name} in <strong className="font-bold text-white">{shortDist(nextCp.d - pos)}</strong>
+        </span>
+      )}
+    </>
   );
 }
