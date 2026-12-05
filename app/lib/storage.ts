@@ -81,3 +81,24 @@ export interface StoredBuilder {
 const BUILDER_KEY = "trailrunner:builder";
 export const loadBuilder = () => get<StoredBuilder>(BUILDER_KEY);
 export const storeBuilder = (b: StoredBuilder) => set(BUILDER_KEY, b);
+
+/** How the run screen's route stage looks: the elevation profile or the 3D flyover, and its options. */
+export interface StoredStage {
+  view: "profile" | "3d";
+  mode: "chase" | "top" | "peak";
+  imagery: "map" | "night" | "satellite";
+  /** "auto" picks lite on small screens */
+  detail: "auto" | "hd" | "lite";
+}
+const STAGE_KEY = "trailrunner:stage";
+export const DEFAULT_STAGE: StoredStage = {
+  view: "profile",
+  mode: "chase",
+  imagery: "map",
+  detail: "auto",
+};
+export const loadStage = (): StoredStage => ({
+  ...DEFAULT_STAGE,
+  ...get<Partial<StoredStage>>(STAGE_KEY),
+});
+export const storeStage = (s: StoredStage) => set(STAGE_KEY, s);

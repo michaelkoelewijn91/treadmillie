@@ -88,3 +88,56 @@
 .trail-map.leaflet-container .leaflet-control-attribution a {
   color: var(--color-haze);
 }
+
+/* 3D flyover (MapLibre): the runner's dot, other runners, and dark controls. */
+.flyover.maplibregl-map {
+  background: var(--color-deep);
+  font-family: var(--font-sans);
+}
+.fly-marker {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  pointer-events: none;
+}
+.fly-marker-dot {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 5px solid var(--color-night);
+}
+.fly-marker-you {
+  box-shadow: 0 0 0 6px rgb(198 244 50 / 0.28);
+  animation: fly-pulse 1.6s ease-out infinite;
+}
+@keyframes fly-pulse {
+  0% { box-shadow: 0 0 0 0 rgb(198 244 50 / 0.55); }
+  100% { box-shadow: 0 0 0 16px rgb(198 244 50 / 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fly-marker-you { animation: none; }
+}
+.fly-marker-label {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 9999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--color-night);
+}
+.flyover .maplibregl-ctrl.maplibregl-ctrl-attrib,
+.flyover .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact {
+  background: rgb(15 20 51 / 0.75);
+  color: var(--color-mist);
+  font-size: 11px;
+}
+.flyover .maplibregl-ctrl-attrib a {
+  color: var(--color-haze);
+}
+.flyover .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}
