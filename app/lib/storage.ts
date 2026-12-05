@@ -1,23 +1,27 @@
 // Small localStorage helpers. Every call is wrapped: storage can be full,
 // disabled, or (during pre-rendering) missing.
 
-const ROUTE_KEY = "trailrunner:route";
-const SPOT_KEY = "trailrunner:spot";
-const SETTINGS_KEY = "trailrunner:settings";
-const DEBUG_KEY = "trailrunner:debug";
+const ROUTE_KEY = "inclinist:route";
+const SPOT_KEY = "inclinist:spot";
+const SETTINGS_KEY = "inclinist:settings";
+const DEBUG_KEY = "inclinist:debug";
 
-// The app used to be called Treadmillie. Data saved under the old prefix is
-// moved to the new key the first time it is read, so nothing is lost.
-const LEGACY_PREFIX = "treadmillie:";
+// The app used to be called Treadmillie, then Trailrunner. Data saved under an
+// old prefix is moved to the new key the first time it is read, so nothing is
+// lost. The newest old name wins if both are there.
+const LEGACY_PREFIXES = ["trailrunner:", "treadmillie:"];
 
 function migrateLegacy(storage: Storage, key: string): string | null {
-  const legacyKey = LEGACY_PREFIX + key.slice(key.indexOf(":") + 1);
-  const v = storage.getItem(legacyKey);
-  if (v !== null) {
-    storage.setItem(key, v);
-    storage.removeItem(legacyKey);
+  const name = key.slice(key.indexOf(":") + 1);
+  let found: string | null = null;
+  for (const prefix of LEGACY_PREFIXES) {
+    const v = storage.getItem(prefix + name);
+    if (v === null) continue;
+    found ??= v;
+    storage.removeItem(prefix + name);
   }
-  return v;
+  if (found !== null) storage.setItem(key, found);
+  return found;
 }
 
 function get<T>(key: string): T | null {
@@ -81,7 +85,7 @@ export interface StoredBuilder {
   distanceKm: string;
   surface: "trails" | "roads";
 }
-const BUILDER_KEY = "trailrunner:builder";
+const BUILDER_KEY = "inclinist:builder";
 export const loadBuilder = () => get<StoredBuilder>(BUILDER_KEY);
 export const storeBuilder = (b: StoredBuilder) => set(BUILDER_KEY, b);
 
@@ -95,7 +99,7 @@ export interface StoredStage {
   /** 3D terrain exaggeration, 1 = true height */
   relief: number;
 }
-const STAGE_KEY = "trailrunner:stage";
+const STAGE_KEY = "inclinist:stage";
 export const DEFAULT_STAGE: StoredStage = {
   view: "profile",
   mode: "chase",

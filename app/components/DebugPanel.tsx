@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { km } from "~/lib/format";
 import { findClimbs, nextWaypoint } from "~/lib/route-analysis";
-import type { Snapshot, TrailRunner } from "~/lib/trail-runner";
+import type { Snapshot, Inclinist } from "~/lib/inclinist";
 import { btn } from "./ui";
 
 const RATES = [1, 10, 60, 300];
@@ -13,7 +13,7 @@ const LEAD_M = 150;
  * a time multiplier, jumps and a scrubber, to go through a course without running.
  * They feed the same route position the treadmill and watch do.
  */
-export function DebugPanel({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
+export function DebugPanel({ s, runner }: { s: Snapshot; runner: Inclinist }) {
   const route = s.route!;
   const sim = s.sim!;
   const pos = s.routeDist;

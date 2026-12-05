@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { km, num, signed } from "~/lib/format";
 import { capWarnings, estimateHours, summit } from "~/lib/route-analysis";
-import type { Settings, Snapshot, SourceSetting, TrailRunner } from "~/lib/trail-runner";
+import type { Settings, Snapshot, SourceSetting, Inclinist } from "~/lib/inclinist";
 import { ArrowRightIcon, CheckIcon, Logo, PlayIcon, RouteIcon, TreadmillIcon, WarningIcon, WatchIcon } from "./icons";
 import { BossIntroCard, BossTowersButton, clock } from "./Boss";
 import { LogPanel } from "./LogPanel";
@@ -15,7 +15,7 @@ import { ZonesSetting } from "./ZonesDialog";
 
 const GPX_ACCEPT = ".gpx,application/gpx+xml";
 
-export function SetupView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
+export function SetupView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
   const route = s.route;
   const partOfDay = usePartOfDay();
   const canStart = !!route && (s.treadmillCanControl || s.watchConnected || !!s.sim);
@@ -29,7 +29,7 @@ export function SetupView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
           <SetupScene />
           <div className="relative flex items-center gap-3">
             <Logo size={34} />
-            <span className="text-[22px] font-extrabold">Trailrunner</span>
+            <span className="text-[22px] font-extrabold">Inclinist</span>
           </div>
           <h1 className="relative mt-14 text-[clamp(44px,5vw,64px)] leading-none font-extrabold tracking-[-0.03em] [overflow-wrap:anywhere]">
             {route && s.boss ? (

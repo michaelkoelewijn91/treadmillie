@@ -13,7 +13,7 @@ import {
 import { bestAttempt, bestRank, isDefeated, listBossRecords, onBossChange, type BossRecord } from "~/lib/boss-store";
 import { hms, km, minSec, shortDist } from "~/lib/format";
 import { eleAt } from "~/lib/route-analysis";
-import type { Snapshot, TrailRunner } from "~/lib/trail-runner";
+import type { Snapshot, Inclinist } from "~/lib/inclinist";
 import { ArrowLeftIcon, BoltIcon, CloseIcon, FlagIcon, LockIcon, MountainIcon } from "./icons";
 import { KmAxis, ProfileChart } from "./ProfileChart";
 import { clampPct } from "./SetupView";
@@ -64,7 +64,7 @@ const avgGrade = (b: BossDef) => (b.expect.gainM / (b.expect.km * 1000)) * 100;
 // ---------- the towers modal ----------
 
 /** "Boss climbs" on the setup screen, and the modal with the towers. */
-export function BossTowersButton({ runner, s, className }: { runner: TrailRunner; s: Snapshot; className: string }) {
+export function BossTowersButton({ runner, s, className }: { runner: Inclinist; s: Snapshot; className: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -91,7 +91,7 @@ export function BossTowersButton({ runner, s, className }: { runner: TrailRunner
   );
 }
 
-function TowersPanel({ runner, s, onClose }: { runner: TrailRunner; s: Snapshot; onClose: () => void }) {
+function TowersPanel({ runner, s, onClose }: { runner: Inclinist; s: Snapshot; onClose: () => void }) {
   const records = useBossRecords();
   const [picked, setPicked] = useState<BossDef | null>(null);
   const defeated = (id: string) => isDefeated(records?.get(id));
@@ -307,7 +307,7 @@ function Fact({ label, value, extra }: { label: string; value: string; extra?: R
 
 // ---------- setup: the boss intro card ----------
 
-export function BossIntroCard({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
+export function BossIntroCard({ s, runner }: { s: Snapshot; runner: Inclinist }) {
   const boss = s.boss!;
   const route = s.route!;
   const { def, plan, record } = boss;

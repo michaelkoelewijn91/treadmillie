@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { hms, km, minSec } from "~/lib/format";
 import { ascentBetween, eleAt, findClimbs, type Climb } from "~/lib/route-analysis";
-import type { Sample, Snapshot, TrailRunner } from "~/lib/trail-runner";
+import type { Sample, Snapshot, Inclinist } from "~/lib/inclinist";
 import { PlayIcon } from "./icons";
 import { KmAxis, ProfileChart } from "./ProfileChart";
 import { StoppedScene, SunriseScene } from "./scenes";
@@ -21,7 +21,7 @@ function timeAt(samples: Sample[], d: number): number | null {
   return x ? x.t : null;
 }
 
-export function SummaryView({ s, runner }: { s: Snapshot; runner: TrailRunner }) {
+export function SummaryView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
   const route = s.route!;
   const session = s.session!;
   const finished = session.state === "finished";
@@ -351,10 +351,10 @@ function bossShareText(s: Snapshot): { title: string; description: string } {
   if (r?.kind === "defeated")
     return {
       title,
-      description: `Beat the ${boss.def.name} boss (from ${boss.def.from}) on the treadmill with Trailrunner: ${clock(r.timeS)}, ${RANK_STYLE[r.rank].label.toLowerCase()} rank. ${km(s.route!.total, 1)} km, +${Math.round(s.route!.ascent)} m.`,
+      description: `Beat the ${boss.def.name} boss (from ${boss.def.from}) on the treadmill with Inclinist: ${clock(r.timeS)}, ${RANK_STYLE[r.rank].label.toLowerCase()} rank. ${km(s.route!.total, 1)} km, +${Math.round(s.route!.ascent)} m.`,
     };
   return {
     title,
-    description: `Took on the ${boss.def.name} boss on the treadmill with Trailrunner and got ${km(s.routeDist, 1)} km up. Rematch pending.`,
+    description: `Took on the ${boss.def.name} boss on the treadmill with Inclinist and got ${km(s.routeDist, 1)} km up. Rematch pending.`,
   };
 }

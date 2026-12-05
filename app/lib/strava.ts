@@ -48,10 +48,10 @@ export async function disconnectStrava(): Promise<void> {
  * blocked. The run stays on screen in this window the whole time.
  */
 export function connectStrava(): Promise<void> {
-  const popup = window.open("/api/strava/connect", "trailrunner-strava", "popup,width=620,height=760");
+  const popup = window.open("/api/strava/connect", "inclinist-strava", "popup,width=620,height=760");
   if (!popup) return Promise.reject(new StravaApiError("Allow pop-ups for this site to connect Strava."));
   return new Promise((resolve, reject) => {
-    const channel = "BroadcastChannel" in window ? new BroadcastChannel("trailrunner-strava") : null;
+    const channel = "BroadcastChannel" in window ? new BroadcastChannel("inclinist-strava") : null;
     let done = false;
     const finish = (ok: boolean, message?: string) => {
       if (done) return;

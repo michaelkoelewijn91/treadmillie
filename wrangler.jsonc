@@ -1,6 +1,13 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
+  // The app is called Inclinist now, but the Worker keeps its old name on
+  // purpose: a new name would make `wrangler deploy` create a second Worker,
+  // without the inclinist.com custom domain or the secrets. No "routes" here
+  // either: the custom domain is managed in the Cloudflare dashboard, and a
+  // routes list would make deploys overwrite it.
   "name": "trailrunner",
+  // keep https://trailrunner.<subdomain>.workers.dev serving too
+  "workers_dev": true,
   // The Worker script. It only runs for /api/* (see run_worker_first); every
   // other request is served straight from the static assets below.
   "main": "./worker/index.ts",

@@ -1,5 +1,5 @@
 import { positionAt, type GpxRoute } from "./gpx";
-import type { Sample } from "./trail-runner";
+import type { Sample } from "./inclinist";
 
 // Builds a Garmin TCX (Training Center Database v2) file from a run's samples,
 // for uploading to Strava. Each sample becomes a trackpoint on the real route:
@@ -26,7 +26,7 @@ export interface ActivityInput {
  * Strava's device name. "with barometer" in it tells Strava to keep the file's
  * elevation (the route's, smoothed) instead of replacing it from its own map.
  */
-export const DEVICE_NAME = "Trailrunner with barometer";
+export const DEVICE_NAME = "Inclinist with barometer";
 
 /** Elevation (m) at `d` metres, linearly interpolated between the route's samples. */
 export function elevationAt(route: GpxRoute, d: number): number {
