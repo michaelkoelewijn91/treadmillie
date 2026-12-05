@@ -1,4 +1,6 @@
-# Trailrunner 🏃
+# Inclinist ⛰️
+
+Live at **[inclinist.com](https://inclinist.com)** (also served at `inclinist.michaelkoelewijn91.workers.dev`).
 
 Run GPX routes on your treadmill. The app connects to an FTMS treadmill (built for the Cardiostrong IT70) over Web Bluetooth, follows the route's slope and sets the incline for you, like Kinomap does. A Garmin watch in Virtual Run mode (RSC + heart rate) can be used as the distance source.
 
@@ -30,8 +32,12 @@ First time:
 ```bash
 pnpm install
 pnpm exec wrangler login   # opens the browser to sign in to Cloudflare
-pnpm run deploy            # builds and deploys; prints the https://trailrunner.<your-subdomain>.workers.dev URL
+pnpm run deploy            # builds and deploys; prints the https://inclinist.<your-subdomain>.workers.dev URL
 ```
+
+The Worker's `name` in `wrangler.jsonc` must match its name in Cloudflare (`inclinist`): a different name makes the next deploy create a second Worker without the custom domain or secrets. The `inclinist.com` custom domain is attached in the Cloudflare dashboard (Workers & Pages → inclinist → Settings → Domains & Routes), which is why `wrangler.jsonc` has no `routes`.
+
+Saved data (route library, settings, boss progress) lives in the browser per site, so inclinist.com and the workers.dev address each have their own.
 
 After that, `pnpm run deploy` is all you need. (Use `run`: plain `pnpm deploy` is a built-in pnpm command.) Other useful commands:
 
@@ -101,7 +107,7 @@ The first share opens a Strava sign-in popup. The Worker keeps the tokens in an 
 
 Setup, once:
 
-1. Go to [strava.com/settings/api](https://www.strava.com/settings/api) and create an app. Category: anything (say *Training*). Website: `https://trailrunner.michaelkoelewijn91.workers.dev`. **Authorization Callback Domain: `trailrunner.michaelkoelewijn91.workers.dev`** (domain only, no `https://` or path). Strava also always allows `localhost`, so `pnpm preview` works with the same app.
+1. Go to [strava.com/settings/api](https://www.strava.com/settings/api) and create an app. Category: anything (say *Training*). Name: *Inclinist*. Website: `https://inclinist.com`. **Authorization Callback Domain: `inclinist.com`** (domain only, no `https://` or path). Strava allows one callback domain per app (plus its subdomains, and always `localhost`, so `pnpm preview` works with the same app). With `inclinist.com` set, connecting Strava from the old workers.dev address fails with a redirect error: use inclinist.com for that.
 2. Copy the **Client ID** and **Client Secret** from that page, then:
 
 ```bash
@@ -139,7 +145,7 @@ app/
     watch.ts          Garmin watch / RSC sensor connection class
     gpx.ts            GPX parsing, resampling, smoothing, grade, waypoints
     route-analysis.ts Steep sections ahead, climbs, capped stretches, estimates
-    trail-runner.ts   The app's behaviour and run session as a framework-free store
+    inclinist.ts      The app's behaviour and run session as a framework-free store
     storage.ts        localStorage: last route, settings, saved spot
     library.ts        Route library in IndexedDB: routes, run stats, export/import
     bosses.ts         Boss climbs: towers, ghost/target model, attacks, checkpoints
@@ -151,7 +157,7 @@ app/
     flyover.ts        3D flyover geometry: bearings, offsets, next peak, distance smoothing
     imagery.ts        Sharp aerial photo sources per country for the flyover, border-fill clearing
     format.ts, bluetooth.ts
-  hooks/useTrailRunner.ts   useSyncExternalStore binding + 1 s loop
+  hooks/useInclinist.ts     useSyncExternalStore binding + 1 s loop
   components/         SetupView, RouteLibrary (button + modal), RunView, Flyover + FlyoverStage (3D view), SummaryView, ShareToStrava, ProfileChart (SVG), scenes, ui, icons
   routes/home.tsx     Picks the screen from the run session
   routes/builder.tsx  Route builder (BuilderView + RouteMap)

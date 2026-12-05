@@ -10,7 +10,7 @@ import {
   setStarred,
   type LibraryRoute,
 } from "~/lib/library";
-import type { TrailRunner } from "~/lib/trail-runner";
+import type { Inclinist } from "~/lib/inclinist";
 import { CloseIcon, DownloadIcon, LibraryIcon, PencilIcon, StarIcon, TrashIcon, UploadIcon } from "./icons";
 import { btn, FileButton } from "./ui";
 
@@ -44,7 +44,7 @@ export function RouteLibraryButton({
   loadedId,
   className,
 }: {
-  runner: TrailRunner;
+  runner: Inclinist;
   loadedId: string | null;
   className: string;
 }) {
@@ -100,7 +100,7 @@ function LibraryPanel({
   loading: boolean;
   error: string | null;
   loadedId: string | null;
-  runner: TrailRunner;
+  runner: Inclinist;
   onClose: () => void;
 }) {
   const [note, setNote] = useState<string | null>(null);
@@ -110,7 +110,7 @@ function LibraryPanel({
       const blob = await exportLibrary();
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `trailrunner-routes-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `inclinist-routes-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       setNote(null);
@@ -207,7 +207,7 @@ function LibraryPanel({
   );
 }
 
-function RouteRow(p: { r: LibraryRoute; loaded: boolean; runner: TrailRunner; onLoad: () => void }) {
+function RouteRow(p: { r: LibraryRoute; loaded: boolean; runner: Inclinist; onLoad: () => void }) {
   const { r, loaded, runner } = p;
   const [mode, setMode] = useState<"view" | "rename" | "delete">("view");
   const stats = routeStats(r);
@@ -281,7 +281,7 @@ function RouteRow(p: { r: LibraryRoute; loaded: boolean; runner: TrailRunner; on
   );
 }
 
-function RenameRow({ r, runner, onDone }: { r: LibraryRoute; runner: TrailRunner; onDone: () => void }) {
+function RenameRow({ r, runner, onDone }: { r: LibraryRoute; runner: Inclinist; onDone: () => void }) {
   const [name, setName] = useState(r.name);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => input.current?.select(), []);

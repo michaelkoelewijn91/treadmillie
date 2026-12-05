@@ -132,7 +132,7 @@ export function BuilderView() {
         <header className="flex flex-wrap items-center justify-between gap-3">
           <Link to="/" className="flex items-center gap-3">
             <Logo size={34} />
-            <span className="text-[22px] font-extrabold">Trailrunner</span>
+            <span className="text-[22px] font-extrabold">Inclinist</span>
           </Link>
           <Link to="/" className={`${btn.outline} h-11 px-4.5 text-sm`}>
             <ArrowLeftIcon size={16} />

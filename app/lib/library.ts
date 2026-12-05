@@ -43,7 +43,7 @@ export interface RouteStats {
   last: RunRecord | null;
 }
 
-const DB_NAME = "trailrunner";
+const DB_NAME = "inclinist";
 const DB_VERSION = 2;
 /** boss climbs: progress per climb, and the fetched route (see boss-store.ts) */
 export const BOSSES = "bosses";
@@ -229,7 +229,7 @@ export function routeStats(r: LibraryRoute): RouteStats {
 // ---------- export / import ----------
 
 interface ExportFile {
-  app: "trailrunner";
+  app: "inclinist";
   kind: "route-library";
   version: 1;
   exportedAt: string;
@@ -241,7 +241,7 @@ export async function exportLibrary(): Promise<Blob> {
   const routes = await listRoutes();
   const withGpx = await Promise.all(routes.map(async (r) => ({ ...r, gpx: (await loadGpxText(r.id)) ?? "" })));
   const file: ExportFile = {
-    app: "trailrunner",
+    app: "inclinist",
     kind: "route-library",
     version: 1,
     exportedAt: new Date().toISOString(),
@@ -263,7 +263,7 @@ export async function importLibrary(text: string): Promise<{ added: number; merg
   } catch {
     throw new Error("That file isn't a route library export.");
   }
-  if (file?.app !== "trailrunner" || file.kind !== "route-library" || !Array.isArray(file.routes))
+  if (file?.app !== "inclinist" || file.kind !== "route-library" || !Array.isArray(file.routes))
     throw new Error("That file isn't a route library export.");
 
   let added = 0;

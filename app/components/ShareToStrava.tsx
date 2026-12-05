@@ -10,7 +10,7 @@ import {
   stravaStatus,
   type StravaStatus,
 } from "~/lib/strava";
-import type { Session } from "~/lib/trail-runner";
+import type { Session } from "~/lib/inclinist";
 import { btn } from "./ui";
 
 type Phase =
@@ -37,7 +37,7 @@ export function ShareToStrava({
   title?: string;
   description?: string;
 }) {
-  const externalId = `trailrunner-${session.startedAt}-${Math.round(session.startDist)}`;
+  const externalId = `inclinist-${session.startedAt}-${Math.round(session.startDist)}`;
   const [status, setStatus] = useState<StravaStatus | null>(null);
   const [phase, setPhase] = useState<Phase>(() => {
     const id = shared.get(externalId);
@@ -152,5 +152,5 @@ function describe(route: GpxRoute, session: Session, posM: number, finished: boo
   const part = finished && session.startDist === 0
     ? `the full ${km(route.total, 1)} km route`
     : `${km(session.startDist, 1)}–${km(posM, 1)} km of the ${km(route.total, 1)} km route${finished ? "" : " (stopped early)"}`;
-  return `Virtual run on the treadmill with Trailrunner: ${km(ranM)} km, ${part}, +${Math.round(session.climbedM)} m climbed.`;
+  return `Virtual run on the treadmill with Inclinist: ${km(ranM)} km, ${part}, +${Math.round(session.climbedM)} m climbed.`;
 }

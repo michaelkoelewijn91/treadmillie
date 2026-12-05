@@ -3,7 +3,7 @@ import type { Route } from "./+types/builder";
 
 export function meta({}: Route.MetaArgs) {
   return [
-    { title: "Build a route · Trailrunner" },
+    { title: "Build a route · Inclinist" },
     { name: "description", content: "Pick a start point and a distance, and get a loop with elevation to run." },
     { name: "theme-color", content: "#0f1433" },
   ];

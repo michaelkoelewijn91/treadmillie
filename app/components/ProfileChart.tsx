@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from "react";
 import type { GpxRoute } from "~/lib/gpx";
 import { profilePoints } from "~/lib/route-analysis";
-import type { Sample } from "~/lib/trail-runner";
+import type { Sample } from "~/lib/inclinist";
 
 // The route's elevation as an SVG that stretches to its box. Everything is
 // drawn in a 1000×260 viewBox; overlays are HTML positioned in % with

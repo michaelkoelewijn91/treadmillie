@@ -140,7 +140,7 @@ async function callback(request: Request, url: URL, clientId: string, secret: st
     return donePage(false, "Strava access wasn't granted.", headers);
   const granted = (url.searchParams.get("scope") ?? "").split(/[ ,]/);
   if (!granted.includes(SCOPE))
-    return donePage(false, "Trailrunner needs permission to upload activities. Try again and leave that box ticked.", headers);
+    return donePage(false, "Inclinist needs permission to upload activities. Try again and leave that box ticked.", headers);
   const code = url.searchParams.get("code");
   if (!code) return donePage(false, "Strava didn't send a code. Try again.", headers);
 
@@ -286,12 +286,12 @@ function donePage(ok: boolean, message: string, headers: Headers): Response {
   const payload = JSON.stringify({ type: "strava-auth", ok, message }).replace(/</g, "\\u003c");
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Strava · Trailrunner</title>
+<title>Strava · Inclinist</title>
 <style>body{font:17px system-ui,sans-serif;background:#0b0d24;color:#e4e6f7;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px;text-align:center}</style>
 </head><body><div><p>${escapeHtml(message)}</p><p style="color:#9a9cc0">You can close this window.</p></div>
 <script>
 const msg = ${payload};
-try { new BroadcastChannel("trailrunner-strava").postMessage(msg); } catch (e) {}
+try { new BroadcastChannel("inclinist-strava").postMessage(msg); } catch (e) {}
 try { window.opener && window.opener.postMessage(msg, location.origin); } catch (e) {}
 setTimeout(() => window.close(), ${ok ? 600 : 4000});
 </script></body></html>`;
@@ -362,7 +362,7 @@ async function deriveCookieKey(secret: string): Promise<CryptoKey> {
     {
       name: "HKDF",
       hash: "SHA-256",
-      salt: new TextEncoder().encode("trailrunner"),
+      salt: new TextEncoder().encode("inclinist"),
       info: new TextEncoder().encode("strava token cookie v1"),
     },
     base,

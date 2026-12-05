@@ -201,7 +201,7 @@ export const routeKey = (r: GpxRoute) => `${r.name}|${Math.round(r.total)}`;
  * useSyncExternalStore. Nothing here touches browser APIs until a method is
  * called from the client.
  */
-export class TrailRunner {
+export class Inclinist {
   private treadmill: Treadmill;
   private watchDev: Watch;
 

@@ -7,7 +7,7 @@ export function toGpx(name: string, points: [number, number, number][]): string 
     )
     .join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="Trailrunner" xmlns="http://www.topografix.com/GPX/1/1">
+<gpx version="1.1" creator="Inclinist" xmlns="http://www.topografix.com/GPX/1/1">
   <metadata><name>${esc(name)}</name></metadata>
   <trk>
     <name>${esc(name)}</name>

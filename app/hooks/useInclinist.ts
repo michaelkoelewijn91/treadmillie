@@ -1,12 +1,12 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { TrailRunner } from "~/lib/trail-runner";
+import { Inclinist } from "~/lib/inclinist";
 
 /**
- * One TrailRunner per mounted page. Safe during pre-rendering: the store's
+ * One Inclinist per mounted page. Safe during pre-rendering: the store's
  * constructor touches no browser APIs and the incline loop starts in an effect.
  */
-export function useTrailRunner() {
-  const [runner] = useState(() => new TrailRunner());
+export function useInclinist() {
+  const [runner] = useState(() => new Inclinist());
   const snapshot = useSyncExternalStore(runner.subscribe, runner.getSnapshot, runner.getSnapshot);
 
   useEffect(() => {

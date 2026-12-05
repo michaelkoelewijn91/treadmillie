@@ -1,7 +1,7 @@
 import { num, shortDist, signed } from "~/lib/format";
 import { gradeAt, type GpxRoute } from "~/lib/gpx";
 import { avgGrade, gradeAhead, STEEP_GRADE, type SteepSection } from "~/lib/route-analysis";
-import type { Snapshot, TrailRunner } from "~/lib/trail-runner";
+import type { Snapshot, Inclinist } from "~/lib/inclinist";
 
 // The run screen's incline panel: what the treadmill is doing and why,
 // the next steep climb, and the grade over the next kilometre.
@@ -9,7 +9,7 @@ import type { Snapshot, TrailRunner } from "~/lib/trail-runner";
 const AHEAD_M = 1000;
 const BAR_M = 100;
 
-export function InclinePanel({ s, runner, steep }: { s: Snapshot; runner: TrailRunner; steep: SteepSection | null }) {
+export function InclinePanel({ s, runner, steep }: { s: Snapshot; runner: Inclinist; steep: SteepSection | null }) {
   const route = s.route!;
   const now = s.treadmill.inclinePct ?? s.targetIncline ?? 0;
   const routeHere = s.currentGrade ?? gradeAt(route, s.routeDist);
