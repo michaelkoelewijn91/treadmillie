@@ -4,9 +4,9 @@ import { avgGrade, gradeAhead, STEEP_GRADE, type SteepSection } from "~/lib/rout
 import type { Snapshot, Inclinist } from "~/lib/inclinist";
 
 // The run screen's incline panel: what the treadmill is doing and why,
-// the next steep climb, and the grade over the next kilometre.
+// the next steep climb, and the grade over the next 500 m.
 
-const AHEAD_M = 1000;
+const AHEAD_M = 500;
 const BAR_M = 100;
 
 export function InclinePanel({
@@ -180,15 +180,12 @@ function SteepCard({
         {steep ? (
           <>
             <p className="text-[34px] leading-none font-extrabold tracking-[-0.03em] text-flame">
-              {Math.round(steep.grade)}%
-              <span className="ml-1.5 text-xs font-medium tracking-normal text-haze">avg</span>
+              {Math.round(steep.peak)}%
             </p>
             <p className="mt-1 text-xs text-white">
               {onIt ? `${shortDist(steep.lengthM)} left` : `In ${shortDist(steep.inM)} · ${shortDist(steep.lengthM)} long`}
             </p>
-            <p className="text-xs text-haze">
-              Steepest {Math.round(steep.peak)}%{capped && ` · treadmill max ${signed(maxI, 0)}%`}
-            </p>
+            {capped && <p className="text-xs text-haze">Treadmill max {signed(maxI, 0)}%</p>}
           </>
         ) : (
           <p className="text-sm font-bold">None in the next km</p>
@@ -237,15 +234,13 @@ function SteepCard({
       <div className="min-w-0">
         <p className="text-[15px] font-medium text-haze">{onIt ? "You're on a steep climb" : "Next steep climb"}</p>
         <p className="text-[52px] leading-none font-extrabold tracking-[-0.03em] text-flame">
-          {Math.round(steep.grade)}%
-          <span className="ml-2 text-sm font-medium tracking-normal whitespace-nowrap text-haze">average</span>
+          {Math.round(steep.peak)}%
         </p>
         <p className="mt-1.5 text-sm text-white">
           {onIt
             ? `${shortDist(steep.lengthM)} left`
             : `Starts in ${shortDist(steep.inM)} · ${shortDist(steep.lengthM)} long`}
         </p>
-        <p className="text-sm text-haze">Steepest bit {Math.round(steep.peak)}%</p>
         {capped && <p className="text-sm text-haze">The treadmill tops out at {signed(maxI, 0)}%.</p>}
         {!onIt && ahead > 0 && <p className="text-sm text-haze">The incline starts rising {ahead} m before it.</p>}
       </div>
@@ -264,7 +259,7 @@ const band = (g: number) => BANDS.find((b) => g >= b.min)!;
 const PLOT_H = 88; // px for the bars, split between up and down
 
 /**
- * The route's real grade for the next kilometre, one thin bar per sample
+ * The route's real grade for the next 500 m, one thin bar per sample
  * (every 10 m), grouped per 100 m of the route. Each group is labelled with
  * its average grade (rise over 100 m), so the numbers add up to the same
  * per-km figures as a Strava or Garmin breakdown; the bars still show the
@@ -287,9 +282,9 @@ function GradeAhead({ route, d, compact = false }: { route: GpxRoute; d: number;
   const plotH = compact ? 56 : PLOT_H;
   const upH = plotH * (1 - downShare);
   const downH = plotH * downShare;
-  const ticks = [0, 250, 500, 750, 1000];
+  const ticks = [0, 100, 200, 300, 400, 500];
   const labels = groups.map((_, k) => avgGrade(route, startM + k * BAR_M, startM + (k + 1) * BAR_M));
-  const kmAvg = avgGrade(route, d, d + AHEAD_M);
+  const aheadAvg = avgGrade(route, d, d + AHEAD_M);
   const shift = ((d - startM) / (count * BAR_M)) * 100; // % of the strip's own width
   const viewLabels = labels.slice(0, AHEAD_M / BAR_M);
 
@@ -300,8 +295,8 @@ function GradeAhead({ route, d, compact = false }: { route: GpxRoute; d: number;
           Grade ahead{" "}
           <span className="font-medium text-mist">
             {compact
-              ? `· next km ${signed(kmAvg, 1)}%`
-              : `· next 1 km averages ${signed(kmAvg, 1)}%, labels per 100 m`}
+              ? `· next 500 m ${signed(aheadAvg, 1)}%`
+              : `· next 500 m averages ${signed(aheadAvg, 1)}%, labels per 100 m`}
           </span>
         </p>
         <ul className={`${compact ? "hidden" : "flex"} flex-wrap gap-x-3.5 gap-y-1 text-xs text-haze`} aria-label="Colours">
@@ -315,7 +310,7 @@ function GradeAhead({ route, d, compact = false }: { route: GpxRoute; d: number;
       </div>
       <div
         role="img"
-        aria-label={`Average grade in each 100 m of the next kilometre: ${viewLabels.map((g) => `${Math.round(g)}%`).join(", ")}. ${signed(kmAvg, 1)}% over the whole kilometre.`}
+        aria-label={`Average grade in each 100 m of the next 500 m: ${viewLabels.map((g) => `${Math.round(g)}%`).join(", ")}. ${signed(aheadAvg, 1)}% over the whole 500 m.`}
         className="relative overflow-hidden"
       >
         <div
@@ -375,10 +370,10 @@ function GradeAhead({ route, d, compact = false }: { route: GpxRoute; d: number;
         {ticks.map((m) => (
           <span
             key={m}
-            className={`absolute ${m === 0 ? "left-0 font-bold text-lime" : m === 1000 ? "right-0" : "-translate-x-1/2"}`}
-            style={m > 0 && m < 1000 ? { left: `${(m / 1000) * 100}%` } : undefined}
+            className={`absolute ${m === 0 ? "left-0 font-bold text-lime" : m === AHEAD_M ? "right-0" : "-translate-x-1/2"}`}
+            style={m > 0 && m < AHEAD_M ? { left: `${(m / AHEAD_M) * 100}%` } : undefined}
           >
-            {m === 0 ? "You" : m === 1000 ? "1 km" : `${m} m`}
+            {m === 0 ? "You" : m === AHEAD_M ? "500 m" : `${m} m`}
           </span>
         ))}
       </div>
