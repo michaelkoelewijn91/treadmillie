@@ -52,15 +52,10 @@ export interface Tower {
 // running uphill (J/kg/m), so a steep climb slows the ghost the way it slows
 // you. Tune here: the flat speed each one would run on level ground.
 
-/**
- * Extra time on both the silver target and the gold ghost: 1.25 gives 25%
- * more time than the runners below would need. Bronze (reach the top) doesn't change.
- */
-export const RANK_TIME_ALLOWANCE = 1.25;
-/** The pro ghost: a strong trail runner, 4:00/km on the flat, slowed by the allowance (12 km/h). */
-export const GHOST_FLAT_KMH = 15 / RANK_TIME_ALLOWANCE;
-/** Silver target: a solid club runner, 5:30/km on the flat, slowed by the allowance (8.7 km/h). */
-export const SILVER_FLAT_KMH = 10.9 / RANK_TIME_ALLOWANCE;
+/** The pro ghost: 6:00/km on the flat (10 km/h). */
+export const GHOST_FLAT_KMH = 60 / 6;
+/** Silver target: 7:00/km on the flat (about 8.6 km/h). */
+export const SILVER_FLAT_KMH = 60 / 7;
 
 export type Rank = "bronze" | "silver" | "gold";
 export const RANKS: Rank[] = ["bronze", "silver", "gold"];
