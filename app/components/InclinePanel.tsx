@@ -1,13 +1,14 @@
 import { num, signed } from "~/lib/format";
 import { gradeAt, type GpxRoute } from "~/lib/gpx";
 import { ascentBetween, avgGrade, eleAt, gradeAhead, STEEP_GRADE } from "~/lib/route-analysis";
-import type { Snapshot, Inclinist } from "~/lib/inclinist";
+import { SCALE_MAX, SCALE_MIN, type Snapshot, type Inclinist } from "~/lib/inclinist";
 
 // The run screen's incline panel: what the treadmill is doing and why,
 // how much climbing is left, and the grade over the next 500 m.
 
 const AHEAD_M = 500;
 const BAR_M = 100;
+const SCALE_STEP = 5;
 
 export function InclinePanel({
   s,
@@ -65,6 +66,7 @@ export function InclinePanel({
             {overlay ? "Route here" : "Route under your feet"}:{" "}
             <strong className="font-bold text-white">{signed(routeHere, 1)}%</strong>
           </p>
+          <ScaleStepper scalePct={Math.round(scale * 100)} runner={runner} compact={overlay} />
           {/* on the map the reason is a tooltip on the auto button, to keep the panel short */}
           {!overlay && <p className="text-sm text-mist">{why}</p>}
           {!overlay && (
@@ -139,6 +141,48 @@ function InclineButtons({
               +
             </button>
           </div>
+  );
+}
+
+/** The setup screen's incline scale, changeable mid-run in 5% steps. */
+function ScaleStepper({ scalePct, runner, compact }: { scalePct: number; runner: Inclinist; compact: boolean }) {
+  const set = (delta: number) => {
+    // snap to the 5% grid, so a typed-in 92% goes to 90% or 95%
+    const next = Math.round((scalePct + delta) / SCALE_STEP) * SCALE_STEP;
+    runner.updateSettings({ scale: String(Math.min(Math.max(next, SCALE_MIN), SCALE_MAX)) });
+  };
+  const btn =
+    "size-8 flex-none cursor-pointer rounded-full bg-raised text-lg leading-none font-bold enabled:hover:bg-track disabled:cursor-not-allowed disabled:opacity-45";
+  return (
+    <div
+      role="group"
+      aria-label="Incline scale"
+      title="Makes the route's hills gentler or steeper. At 50%, a 10% climb becomes 5%."
+      className={`flex items-center gap-2 ${compact ? "mt-1" : "mt-1.5"}`}
+    >
+      <span className="text-sm text-haze">Scale</span>
+      <button
+        type="button"
+        aria-label={`Lower incline scale by ${SCALE_STEP}%`}
+        disabled={scalePct <= SCALE_MIN}
+        onClick={() => set(-SCALE_STEP)}
+        className={btn}
+      >
+        −
+      </button>
+      <output aria-live="polite" className="min-w-[3.25em] text-center text-base font-bold text-white tabular-nums">
+        {scalePct}%
+      </output>
+      <button
+        type="button"
+        aria-label={`Raise incline scale by ${SCALE_STEP}%`}
+        disabled={scalePct >= SCALE_MAX}
+        onClick={() => set(SCALE_STEP)}
+        className={btn}
+      >
+        +
+      </button>
+    </div>
   );
 }
 

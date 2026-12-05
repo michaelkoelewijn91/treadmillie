@@ -55,6 +55,10 @@ export interface Settings {
   hrZones: HrZones | null;
 }
 
+/** Incline scale limits, in %, shared by the setup field and the run screen's stepper. */
+export const SCALE_MIN = 10;
+export const SCALE_MAX = 200;
+
 export const DEFAULT_SETTINGS: Settings = {
   source: "auto", // watch if connected
   watchCal: "100",
@@ -468,6 +472,11 @@ export class Inclinist {
   updateSettings = (patch: Partial<Settings>) => {
     this.settings = { ...this.settings, ...patch };
     storeSettings(this.settings);
+    // a new incline scale mid-run: let the next tick send the rescaled incline right away
+    if (patch.scale !== undefined && this.inclineAuto) {
+      this.lastSentIncline = null;
+      this.lastSentAt = 0;
+    }
     // switching source mid-run: the new source continues from the current position
     if (patch.source !== undefined) {
       this.trackers = freshTrackers();

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { km, num, signed } from "~/lib/format";
 import { capWarnings, estimateHours, summit } from "~/lib/route-analysis";
-import type { Settings, Snapshot, SourceSetting, Inclinist } from "~/lib/inclinist";
+import { SCALE_MAX, SCALE_MIN, type Settings, type Snapshot, type SourceSetting, type Inclinist } from "~/lib/inclinist";
 import { ArrowRightIcon, CheckIcon, Logo, PlayIcon, RouteIcon, TreadmillIcon, WarningIcon, WatchIcon } from "./icons";
 import { BossIntroCard, BossTowersButton, clock } from "./Boss";
 import { LogPanel } from "./LogPanel";
@@ -349,9 +349,9 @@ const INCLINE_FIELDS: {
     key: "scale",
     label: "Incline scale",
     unit: "%",
-    min: 10,
-    max: 200,
-    step: 10,
+    min: SCALE_MIN,
+    max: SCALE_MAX,
+    step: 5,
     help: () => "Makes the route's hills gentler or steeper. At 50%, a 10% climb becomes 5%.",
   },
   {
