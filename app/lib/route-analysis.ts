@@ -94,9 +94,14 @@ export function gradeAhead(route: GpxRoute, d: number, windowM = 1000): number[]
   return Array.from({ length: n }, (_, k) => route.grade[Math.min(idx(route, d + k * route.step), last)]);
 }
 
-/** The value furthest from zero: the steepest climb or descent in `gs`. */
-export function steepestOf(gs: number[]): number {
-  return gs.reduce((a, g) => (Math.abs(g) > Math.abs(a) ? g : a), 0);
+/**
+ * Average grade (%) from `a` to `b` metres: the rise over the distance, the
+ * way a per-km breakdown (Strava, Garmin) works it out.
+ */
+export function avgGrade(route: GpxRoute, a: number, b: number): number {
+  const i0 = idx(route, Math.min(a, b));
+  const i1 = idx(route, Math.max(a, b));
+  return i1 > i0 ? ((route.ele[i1] - route.ele[i0]) / ((i1 - i0) * route.step)) * 100 : 0;
 }
 
 export interface Climb {
