@@ -27,6 +27,7 @@ import { RunSky } from "./scenes";
 import { clampPct } from "./SetupView";
 import { btn, Dot, Stat } from "./ui";
 import { VideoStage } from "./VideoStage";
+import { CountUp } from "./motion";
 import { ZONE_NAMES } from "./ZonesDialog";
 
 /** Wide enough for the full-screen run map with everything laid over it. */
@@ -42,6 +43,9 @@ const useWide = () =>
     () => window.matchMedia(WIDE).matches,
     () => false,
   );
+
+/** Moves a marker smoothly from one once-a-second position to the next. */
+const GLIDE = "motion-safe:transition-[left,top] motion-safe:duration-1000 motion-safe:ease-linear";
 
 /** Keep a label that points at `left`% inside its box: left-aligned near the start, right-aligned near the end. */
 export const anchorX = (left: number) => (left < 12 ? "-12px" : left > 88 ? "calc(-100% + 12px)" : "-50%");
@@ -252,12 +256,13 @@ export function RunView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
                     ▲ {Math.round(top.ele)} m
                   </span>
                 )}
+                {/* both glide between the once-a-second updates, like the Grade ahead strip */}
                 <div
-                  className="absolute size-6.5 -translate-1/2 rounded-full border-6 border-night bg-lime"
+                  className={`you-pulse absolute size-6.5 -translate-1/2 rounded-full border-6 border-night bg-lime ${GLIDE}`}
                   style={{ left: `${youLeft}%`, top: `${youTop}%` }}
                 />
                 <span
-                  className="absolute rounded-full bg-lime px-3 py-1.5 text-[13px] font-bold whitespace-nowrap text-night"
+                  className={`absolute rounded-full bg-lime px-3 py-1.5 text-[13px] font-bold whitespace-nowrap text-night ${GLIDE}`}
                   style={{
                     left: `${youLeft}%`,
                     top: `${youTop}%`,
@@ -290,17 +295,20 @@ export function RunView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
   );
   const stats = (overlay: boolean) => (
     <>
-      <Stat variant={overlay ? "overlay" : "panel"} label="Speed" icon={<GaugeIcon />} value={(s.speedKmh ?? 0).toFixed(1)} unit="km/h">
+      <Stat variant={overlay ? "overlay" : "panel"} label="Speed" icon={<GaugeIcon />} value={<CountUp value={s.speedKmh ?? 0} format={(n) => n.toFixed(1)} />} unit="km/h">
         {pace(s.speedKmh)} /km pace
       </Stat>
       <HeartStat overlay={overlay} hr={s.heartRate} zones={s.settings.hrZones} />
-      <Stat variant={overlay ? "overlay" : "panel"} label="Distance" icon={<DistanceIcon />} value={km(ranM)} unit="km">
+      <Stat variant={overlay ? "overlay" : "panel"} label="Distance" icon={<DistanceIcon />} value={<CountUp value={ranM} format={(n) => km(n)} ms={900} />} unit="km">
         {distanceNote(s)}
       </Stat>
-      <Stat variant={overlay ? "overlay" : "panel"} label="To go" icon={<FlagIcon />} value={km(Math.max(route.total - pos, 0))} unit="km">
+      <Stat variant={overlay ? "overlay" : "panel"} label="To go" icon={<FlagIcon />} value={<CountUp value={Math.max(route.total - pos, 0)} format={(n) => km(n)} ms={900} />} unit="km">
         <div className="flex flex-col gap-1.5">
           <div className="h-2 overflow-hidden rounded-full bg-track">
-            <div className="h-full rounded-full bg-lime" style={{ width: `${progress * 100}%` }} />
+            <div
+              className="h-full rounded-full bg-lime motion-safe:transition-[width] motion-safe:duration-1000 motion-safe:ease-linear"
+              style={{ width: `${progress * 100}%` }}
+            />
           </div>
           <p>
             {Math.round(progress * 100)}% done · +{Math.round(session.climbedM)} m climbed

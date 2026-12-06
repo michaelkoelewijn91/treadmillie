@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useLinger } from "./motion";
 import { ZONE_COUNT, zonesProblem, zoneTop, type HrZones } from "~/lib/hr-zones";
 import { HeartIcon } from "./icons";
 import { btn } from "./ui";
@@ -13,6 +14,7 @@ export const ZONE_NAMES = ["Recovery", "Easy", "Steady", "Hard", "Max"];
 export function ZonesSetting({ zones, onChange }: { zones: HrZones | null; onChange: (z: HrZones | null) => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
+  const shown = useLinger(open);
 
   useEffect(() => {
     const d = dialog.current;
@@ -51,9 +53,9 @@ export function ZonesSetting({ zones, onChange }: { zones: HrZones | null; onCha
         ref={dialog}
         onClose={() => setOpen(false)}
         aria-labelledby="zones-title"
-        className="m-auto w-[min(520px,calc(100vw-32px))] rounded-[28px] bg-panel p-0 text-white backdrop:bg-night/80"
+        className="m-auto w-[min(520px,calc(100vw-32px))] rounded-[28px] bg-panel p-0 text-white modal"
       >
-        {open && (
+        {shown && (
           <ZonesForm
             zones={zones}
             onCancel={() => setOpen(false)}
