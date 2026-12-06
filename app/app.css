@@ -210,3 +210,11 @@
 .flyover .maplibregl-ctrl-attrib-button {
   filter: invert(1);
 }
+
+/* Over a playing video, a backdrop blur has to be redrawn for every video
+   frame under every panel, which makes the video stutter. The panels are
+   dark enough to read without it. */
+.video-run * {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}

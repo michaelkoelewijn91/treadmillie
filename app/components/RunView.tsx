@@ -166,8 +166,8 @@ export function RunView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
         storeVideo(routeKey(route), u);
       }}
       playing={!paused}
-      sound={stage.videoSound}
-      onSound={(videoSound) => setStage({ ...stage, videoSound })}
+      sound={!stage.videoMuted}
+      onSound={(on) => setStage({ ...stage, videoMuted: !on })}
     />
   );
   const stageView = is3d ? flyover : isVideo ? video : <RunSky />;
@@ -315,7 +315,7 @@ export function RunView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
     // numbers on the left, boss and route chips in the middle, incline on the right
     return (
       <>
-        <div className="relative h-dvh min-h-[680px] overflow-hidden bg-deep">
+        <div className={`relative h-dvh min-h-[680px] overflow-hidden bg-deep ${isVideo ? "video-run" : ""}`}>
           {stageView}
           <div
             aria-hidden="true"
@@ -367,7 +367,7 @@ export function RunView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
         {/* route stage */}
         <section
           aria-label="Route"
-          className={`relative overflow-hidden rounded-[32px] bg-deep ${
+          className={`relative overflow-hidden rounded-[32px] bg-deep ${isVideo ? "video-run" : ""} ${
             fullStage ? "h-[clamp(460px,64vh,640px)]" : s.boss ? "h-[600px] sm:h-[540px] lg:h-[480px]" : "h-[420px]"
           }`}
         >

@@ -22,6 +22,14 @@ const pill =
 
 /** Extra height cut off top and bottom, so YouTube's title bar and logo stay out of view. */
 const CROP_PX = 64;
+/**
+ * The player is laid out no wider than this many device pixels and scaled up
+ * to fill the stage. YouTube picks the stream quality from the player's size,
+ * so a full-screen player on a large or retina screen would otherwise pull 4K
+ * and stutter; ~1080p is plenty behind the numbers.
+ */
+const MAX_PLAYER_DEVICE_PX = 1920;
+const YT_BUFFERING = 3;
 
 export function VideoStage({
   route,
@@ -50,6 +58,8 @@ export function VideoStage({
   /** shown once the first frame plays, so YouTube's thumbnail and play button never show */
   const [started, setStarted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** the browser refused to start the video with sound until a tap */
+  const [soundBlocked, setSoundBlocked] = useState(false);
   const [size, setSize] = useState({ w: 0, h: 0 });
   // latest wishes, for the player's callbacks
   const want = useRef({ playing, sound });
@@ -101,6 +111,17 @@ export function VideoStage({
               else p.mute();
               if (want.current.playing) p.playVideo();
               else p.pauseVideo();
+              // browsers may refuse to autoplay with sound: then play muted
+              // and offer a tap for sound, rather than show a stopped video
+              if (want.current.sound && want.current.playing)
+                setTimeout(() => {
+                  if (gone || !want.current.playing) return;
+                  const st = p.getPlayerState();
+                  if (st === YT_PLAYING || st === YT_BUFFERING) return;
+                  p.mute();
+                  p.playVideo();
+                  setSoundBlocked(true);
+                }, 1500);
             },
             onStateChange: ({ data, target: p }) => {
               if (gone) return;
@@ -142,6 +163,9 @@ export function VideoStage({
 
   const coverW = Math.max(size.w, (size.h + CROP_PX * 2) * (16 / 9));
   const coverH = coverW * (9 / 16);
+  const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
+  const playerW = Math.min(coverW, MAX_PLAYER_DEVICE_PX / dpr);
+  const scale = playerW > 0 ? coverW / playerW : 1;
 
   return (
     <>
@@ -149,10 +173,14 @@ export function VideoStage({
         <div
           ref={mount}
           // the player can't be clicked or focused: it is only a picture
-          className={`pointer-events-none absolute top-1/2 left-1/2 -translate-1/2 transition-opacity duration-700 [&>iframe]:size-full ${
+          className={`pointer-events-none absolute top-1/2 left-1/2 transition-opacity duration-700 [&>iframe]:size-full ${
             started && !error ? "opacity-100" : "opacity-0"
           }`}
-          style={{ width: coverW, height: coverH }}
+          style={{
+            width: playerW,
+            height: playerW * (9 / 16),
+            transform: `translate(-50%, -50%) scale(${scale})`,
+          }}
           tabIndex={-1}
         />
         {/* a paused YouTube player shows suggestions: dim them away with the run */}
@@ -202,13 +230,30 @@ export function VideoStage({
         {videoId && (
           <button
             type="button"
-            onClick={() => onSound(!sound)}
-            aria-pressed={sound}
-            aria-label={sound ? "Video sound on. Tap to mute." : "Video sound off. Tap to unmute."}
-            className={pill}
+            onClick={() => {
+              if (soundBlocked) {
+                // this tap is the go-ahead the browser wanted
+                setSoundBlocked(false);
+                if (sound) {
+                  player.current?.unMute();
+                  player.current?.setVolume(100);
+                  return;
+                }
+              }
+              onSound(!sound);
+            }}
+            aria-pressed={sound && !soundBlocked}
+            aria-label={
+              soundBlocked
+                ? "Video muted by the browser. Tap for sound."
+                : sound
+                  ? "Video sound on. Tap to mute."
+                  : "Video sound off. Tap to unmute."
+            }
+            className={soundBlocked ? `${pill} bg-lime! text-night! hover:bg-lime-hi!` : pill}
           >
-            <SoundIcon size={16} on={sound} />
-            {sound ? "Sound on" : "Muted"}
+            <SoundIcon size={16} on={sound && !soundBlocked} />
+            {soundBlocked ? "Tap for sound" : sound ? "Sound on" : "Muted"}
           </button>
         )}
       </div>
@@ -282,7 +327,7 @@ export function VideoLinkForm({
         {bad
           ? "That isn't a YouTube link. Copy the address of a YouTube video and paste it here."
           : (error ??
-            "It plays muted behind your numbers and pauses when you pause. Saved for this route.")}
+            "It plays behind your numbers and pauses when you pause. Saved for this route.")}
       </p>
     </form>
   );

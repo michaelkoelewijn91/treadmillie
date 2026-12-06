@@ -80,8 +80,8 @@ export interface StoredStage {
   detail: "auto" | "hd" | "lite";
   /** 3D terrain exaggeration, 1 = true height */
   relief: number;
-  /** the Video view's sound; off by default so your own music keeps playing */
-  videoSound: boolean;
+  /** the Video view's sound is on unless muted here */
+  videoMuted: boolean;
 }
 const STAGE_KEY = "inclinist:stage";
 export const DEFAULT_STAGE: StoredStage = {
@@ -90,7 +90,7 @@ export const DEFAULT_STAGE: StoredStage = {
   imagery: "map",
   detail: "auto",
   relief: 1.4,
-  videoSound: false,
+  videoMuted: false,
 };
 /** The relief slider's range. */
 export const RELIEF_MIN = 1;
