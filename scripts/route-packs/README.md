@@ -5,7 +5,7 @@ summary in `app/lib/packs/<pack>.ts` (distance, climb, mini profile and the rout
 
 ## UTMB
 
-Made from the official UTMB 2026 course GPX (LiveTrail) and nothing else: its track points and elevations are
+Made from the official UTMB 2026 course GPX and nothing else: its track points and elevations are
 copied as they are, cut into 18 legs of 4 to 15 km at the aid stations (and a few cols and huts). The cut points
 and the named waypoints are set by the file's own distance in `COURSE` in `build_utmb.py`.
 

@@ -51,7 +51,7 @@ COURSE = [
     ("Chamonix", None, "aid"),  # the end of the file
 ]
 
-SOURCE = "Official UTMB 2026 course GPX (LiveTrail), split into legs."
+SOURCE = "Official UTMB 2026 course GPX, split into legs."
 
 
 def load(path):

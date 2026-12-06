@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="Inclinist route packs" xmlns="http://www.topografix.com/GPX/1/1">
-  <metadata><name>UTMB: the full course</name><desc>Official UTMB 2026 course GPX (LiveTrail), split into legs.</desc></metadata>
+  <metadata><name>UTMB: the full course</name><desc>Official UTMB 2026 course GPX, split into legs.</desc></metadata>
   <wpt lat="45.8910025" lon="6.798807500000001"><name>Les Houches</name></wpt>
   <wpt lat="45.87712" lon="6.74205"><name>Le Délevret</name></wpt>
   <wpt lat="45.89215" lon="6.71236"><name>Saint-Gervais</name></wpt>
