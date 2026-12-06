@@ -56,6 +56,18 @@ pnpm exec wrangler deployments list # past deploys (roll back with `wrangler rol
 
 Worker secrets set with `wrangler secret put` live in Cloudflare and are kept across deploys, so the workflow never needs them.
 
+### PR previews
+
+`.github/workflows/preview.yml` gives every pull request its own copy of the app, a [Worker Preview](https://developers.cloudflare.com/workers/previews/) at `https://pr-<number>-inclinist.<your-subdomain>.workers.dev`. It runs `pnpm run deploy:preview` on each push, posts the link as one comment on the PR (updated on every push), and deletes the Preview when the PR is merged or closed. It uses the same two repository secrets as the deploy workflow, and skips PRs from forks. Previews are public, but `workers.dev` sends `noindex`.
+
+Previews don't share production's secrets. Set the ones they need once, for all new Previews:
+
+```sh
+pnpm exec wrangler preview base-config secret put ORS_API_KEY   # route builder
+```
+
+Strava is left off on previews on purpose (Strava only redirects back to the callback domain set on the Strava app), so the Strava button there says it isn't set up. A leftover Preview can be removed by hand with `pnpm exec wrangler preview delete --name pr-<number>`.
+
 To use your own domain, add it under the Worker's **Settings → Domains & Routes** in the Cloudflare dashboard, or add a `routes` entry to `wrangler.jsonc`. Secrets for future endpoints go in with `pnpm exec wrangler secret put NAME` (and in `.dev.vars` locally, which is git-ignored). After changing bindings in `wrangler.jsonc`, run `pnpm cf-typegen` to refresh the Worker's `Env` type.
 
 Keep browser-only code (Web Bluetooth, `localStorage`, anything in `app/`) out of `worker/`: it runs on the Workers runtime, not in the browser.
