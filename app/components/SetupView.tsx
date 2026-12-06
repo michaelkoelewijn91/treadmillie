@@ -1,9 +1,22 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { km, signed } from "~/lib/format";
 import { capWarnings, estimateHours, summit } from "~/lib/route-analysis";
-import { scaleFactor, type Settings, type Snapshot, type SourceSetting, type Inclinist } from "~/lib/inclinist";
-import { ArrowRightIcon, CheckIcon, Logo, PlayIcon, RouteIcon, TreadmillIcon, WarningIcon, WatchIcon } from "./icons";
+import { routeKey, scaleFactor, type Settings, type Snapshot, type SourceSetting, type Inclinist } from "~/lib/inclinist";
+import {
+  ArrowRightIcon,
+  CheckIcon,
+  Logo,
+  PlayIcon,
+  RouteIcon,
+  TreadmillIcon,
+  VideoIcon,
+  WarningIcon,
+  WatchIcon,
+} from "./icons";
+import { loadStage, loadVideo, storeStage, storeVideo } from "~/lib/storage";
+import { parseYouTubeId } from "~/lib/youtube";
+import type { GpxRoute } from "~/lib/gpx";
 import { BossIntroCard, BossTowersButton, clock } from "./Boss";
 import { LogPanel } from "./LogPanel";
 import { RouteLibraryButton } from "./RouteLibrary";
@@ -172,6 +185,7 @@ export function SetupView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
             )}
             {s.bossError && <Warning>{s.bossError}</Warning>}
             {route && !s.boss && <MiniProfile s={s} />}
+            {route && <VideoSetting route={route} />}
           </div>
 
           {route && s.boss && <BossIntroCard s={s} runner={runner} />}
@@ -337,6 +351,46 @@ function MiniProfile({ s }: { s: Snapshot }) {
         </Warning>
       ))}
     </>
+  );
+}
+
+/** The YouTube link for the run screen's Video view, kept per route. */
+function VideoSetting({ route }: { route: GpxRoute }) {
+  const key = routeKey(route);
+  const [text, setText] = useState(() => loadVideo(key));
+  useEffect(() => setText(loadVideo(key)), [key]);
+  const bad = text.trim() !== "" && !parseYouTubeId(text);
+  const save = () => {
+    const url = text.trim();
+    if (bad || url === loadVideo(key)) return;
+    storeVideo(key, url);
+    // a new video means you want to see it: open the run screen on it
+    if (url) storeStage({ ...loadStage(), view: "video" });
+  };
+  return (
+    <label className="flex flex-col gap-1.5 text-[13px] font-medium text-mist">
+      <span className="flex items-center gap-1.5">
+        <VideoIcon size={15} /> YouTube video (optional)
+      </span>
+      <input
+        type="url"
+        inputMode="url"
+        autoComplete="off"
+        placeholder="Paste a YouTube link to run with it"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={save}
+        onKeyDown={(e) => e.key === "Enter" && save()}
+        aria-invalid={bad}
+        aria-describedby="help-video"
+        className="h-12 rounded-[14px] bg-raised px-3.5 text-[15px] text-white outline-none placeholder:text-mist focus:outline-3 focus:outline-lime"
+      />
+      <span id="help-video" className={`text-xs leading-snug font-normal ${bad ? "text-warn" : "text-mist"}`}>
+        {bad
+          ? "That isn't a YouTube link."
+          : "Plays full-screen behind your numbers in the run screen's Video view, and pauses when you pause."}
+      </span>
+    </label>
   );
 }
 

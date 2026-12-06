@@ -73,13 +73,15 @@ export const storeBuilder = (b: StoredBuilder) => set(BUILDER_KEY, b);
 
 /** How the run screen's route stage looks: the elevation profile or the 3D flyover, and its options. */
 export interface StoredStage {
-  view: "profile" | "3d";
+  view: "profile" | "3d" | "video";
   mode: "chase" | "top" | "peak";
   imagery: "map" | "night";
   /** "auto" picks lite on small screens */
   detail: "auto" | "hd" | "lite";
   /** 3D terrain exaggeration, 1 = true height */
   relief: number;
+  /** the Video view's sound is on unless muted here */
+  videoMuted: boolean;
 }
 const STAGE_KEY = "inclinist:stage";
 export const DEFAULT_STAGE: StoredStage = {
@@ -88,6 +90,7 @@ export const DEFAULT_STAGE: StoredStage = {
   imagery: "map",
   detail: "auto",
   relief: 1.4,
+  videoMuted: false,
 };
 /** The relief slider's range. */
 export const RELIEF_MIN = 1;
@@ -104,3 +107,24 @@ export const storeStage = (s: StoredStage) => set(STAGE_KEY, s);
 /** Debug mode (simulated runs), switched with ?debug=1 / ?debug=0. */
 export const loadDebug = () => get<boolean>(DEBUG_KEY) === true;
 export const storeDebug = (on: boolean) => set(DEBUG_KEY, on || null);
+
+/** The YouTube link for the run screen's Video view, per route, and the last one pasted for routes without one. */
+interface StoredVideos {
+  last?: string;
+  byRoute: Record<string, string>;
+}
+const VIDEOS_KEY = "inclinist:videos";
+export function loadVideo(routeKey: string | null): string {
+  const v = get<StoredVideos>(VIDEOS_KEY);
+  if (!v) return "";
+  return (routeKey && v.byRoute?.[routeKey]) || v.last || "";
+}
+export function storeVideo(routeKey: string | null, url: string) {
+  const v = get<StoredVideos>(VIDEOS_KEY) ?? { byRoute: {} };
+  const byRoute = { ...v.byRoute };
+  if (routeKey) {
+    if (url) byRoute[routeKey] = url;
+    else delete byRoute[routeKey];
+  }
+  set(VIDEOS_KEY, { last: url || undefined, byRoute });
+}
