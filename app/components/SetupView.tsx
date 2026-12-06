@@ -13,6 +13,7 @@ import {
 import {
   ArrowRightIcon,
   CheckIcon,
+  ChevronDownIcon,
   Logo,
   PlayIcon,
   RouteIcon,
@@ -21,7 +22,7 @@ import {
   WarningIcon,
   WatchIcon,
 } from "./icons";
-import { loadStage, loadVideo, storeStage, storeVideo } from "~/lib/storage";
+import { loadOpen, loadStage, loadVideo, storeOpen, storeStage, storeVideo } from "~/lib/storage";
 import { parseYouTubeId } from "~/lib/youtube";
 import type { GpxRoute } from "~/lib/gpx";
 import { BossIntroCard, BossTowersButton, clock } from "./Boss";
@@ -46,24 +47,19 @@ export function SetupView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
   const route = s.route;
   const canStart = !!route && (s.treadmillCanControl || s.watchConnected || !!s.sim);
   const ready = [s.treadmillConnected, s.watchConnected, !!route].filter(Boolean).length;
+  const [routeOpen, toggleRoute] = useOpen("route", true);
 
   return (
     <div className="min-h-screen px-[clamp(16px,3vw,40px)] py-6.5">
-      <div className="mx-auto flex max-w-[1360px] flex-wrap items-stretch gap-6 lg:gap-8">
+      <div className="mx-auto flex max-w-[1360px] flex-wrap items-stretch gap-6">
         {/* hero */}
-        {/* a tall poster on small screens; a wide banner across the top from lg */}
-        <section className="relative min-h-[560px] min-w-0 flex-[1_1_460px] overflow-hidden rounded-[32px] bg-hero p-10 lg:min-h-[340px] lg:basis-full lg:px-12 lg:py-11">
-          <div className="lg:hidden">
-            <SetupScene />
-          </div>
-          <div className="absolute inset-y-0 right-0 hidden w-[46%] [mask-image:linear-gradient(to_right,transparent,black_30%)] lg:block">
-            <SetupScene wide />
-          </div>
+        <section className="relative min-h-[560px] min-w-0 flex-[1_1_460px] overflow-hidden rounded-[32px] bg-hero p-10 lg:min-h-[848px]">
+          <SetupScene />
           <div className="relative flex items-center gap-3">
             <Logo size={34} />
             <span className="text-[22px] font-extrabold">Inclinist</span>
           </div>
-          <h1 className="relative mt-14 text-[clamp(44px,5vw,64px)] lg:mt-10 lg:max-w-[52%] leading-none font-extrabold tracking-[-0.03em] [overflow-wrap:anywhere]">
+          <h1 className="relative mt-14 text-[clamp(44px,5vw,64px)] leading-none font-extrabold tracking-[-0.03em] [overflow-wrap:anywhere]">
             {route && s.boss ? (
               <>
                 <Tonight cap /> boss:
@@ -103,173 +99,168 @@ export function SetupView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
         </section>
 
         {/* checklist */}
-        <section className="flex min-w-0 flex-[1.3_1_520px] flex-col gap-4 lg:gap-5">
-          {/* one column on small screens; from lg the route gets the wide left column, and the
-              check (gear, zones, start) sits beside it like a sidebar; settings run full width below */}
-          <div className="grid grid-cols-1 gap-4 [grid-template-areas:'head'_'gear'_'route'_'settings'_'start'] lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)] lg:grid-rows-[auto_auto_1fr_auto] lg:gap-x-6 lg:gap-y-5 lg:[grid-template-areas:'route_head'_'route_gear'_'route_start'_'settings_settings']">
-            <div className="flex flex-col gap-4 [grid-area:head]">
-              <div className="flex items-baseline justify-between gap-3">
-                <h2 className="text-[30px] font-extrabold tracking-[-0.02em]">Pre-run check</h2>
-                <span
-                  className={`inline-flex items-center gap-2 rounded-full bg-panel px-3.5 py-2 text-sm font-semibold ${ready === 3 ? "text-lime" : "text-haze"}`}
-                >
-                  {ready === 3 && <CheckIcon size={14} />}
-                  {ready} of 3 ready
-                </span>
-              </div>
-
-              {s.status && (
-                <p role="status" className="rounded-2xl bg-raised px-4 py-3 text-sm text-haze">
-                  {s.status}
-                </p>
-              )}
-            </div>
-
-            <div className="flex flex-wrap gap-4 [grid-area:gear] lg:flex-col">
-              <DeviceCard
-                icon={<TreadmillIcon size={24} className="text-lime" />}
-                name="Treadmill"
-                detail={
-                  s.treadmillConnected
-                    ? `FTMS · ${signed(s.incRange.min, 0)} to ${s.incRange.max}%${s.treadmillCanControl ? "" : " · read-only"}`
-                    : "Any FTMS treadmill"
-                }
-                linked={s.treadmillConnected}
-                onConnect={runner.connectTreadmill}
-                onDisconnect={runner.disconnectTreadmill}
-              />
-              <DeviceCard
-                icon={<WatchIcon size={24} className="text-pink" />}
-                name={s.watchConnected ? "Garmin watch" : "Garmin watch (optional)"}
-                detail={
-                  s.watchConnected
-                    ? [
-                        s.watch.heartRate ? `HR ${s.watch.heartRate} bpm` : "Linked",
-                        s.watch.battery !== undefined && `${s.watch.battery}% battery`,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")
-                    : 'Start "Virtual Run" first'
-                }
-                linked={s.watchConnected}
-                onConnect={runner.toggleWatch}
-                onDisconnect={runner.toggleWatch}
-              />
-              <div className="flex min-w-0 flex-[1_1_100%] flex-col gap-1.5 rounded-3xl bg-panel p-5 text-sm text-mist lg:flex-none lg:p-6">
-                <ZonesSetting zones={s.settings.hrZones} onChange={(z) => runner.updateSettings({ hrZones: z })} />
-                <Help id="help-zones">With zones, the run screen shows which zone you're in.</Help>
-              </div>
-            </div>
-
-            {/* route */}
-            <div className="flex min-w-0 flex-col gap-4 [grid-area:route] lg:gap-6">
-              <div className="flex flex-col gap-3.5 rounded-3xl bg-panel p-5.5 lg:gap-4.5 lg:p-7">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-[17px] font-bold">{route ? route.name : "No route yet"}</p>
-                    <p className="mt-0.5 text-sm text-mist">
-                      {route
-                        ? [
-                            route.fileName,
-                            `+${Math.round(route.ascent)} m / −${Math.round(route.descent)} m`,
-                            route.waypoints.length > 0 &&
-                              `${route.waypoints.length} aid station${route.waypoints.length === 1 ? "" : "s"}`,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")
-                        : "A GPX file with elevation, or build a loop on the map. Waypoints on the track show up as aid stations."}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <BossTowersButton runner={runner} s={s} className={`${btn.outline} h-11 px-4.5 text-sm`} />
-                    <RouteLibraryButton
-                      runner={runner}
-                      loadedId={route ? s.libraryId : null}
-                      className={`${btn.outline} h-11 px-4.5 text-sm`}
-                    />
-                    <Link to="/builder" className={`${btn.outline} h-11 px-4.5 text-sm`}>
-                      <RouteIcon size={16} />
-                      Build a loop
-                    </Link>
-                    <FileButton
-                      accept={GPX_ACCEPT}
-                      onFile={runner.loadGpx}
-                      className={`${route ? btn.outline : btn.primary} h-11 px-4.5 text-sm`}
-                    >
-                      {route ? "Replace GPX" : "Load GPX"}
-                    </FileButton>
-                  </div>
-                </div>
-                {s.routeError && <Warning>{s.routeError}</Warning>}
-                {s.bossLoading && (
-                  <p role="status" className="rounded-[14px] bg-raised px-3.5 py-3 text-sm text-haze">
-                    Fetching the climb's road and elevation…
-                  </p>
-                )}
-                {s.bossError && <Warning>{s.bossError}</Warning>}
-                {route && !s.boss && <MiniProfile s={s} />}
-                {route && <VideoSetting route={route} />}
-              </div>
-
-              {route && s.boss && <BossIntroCard s={s} runner={runner} />}
-            </div>
-
-            <InclineSettings s={s} onChange={runner.updateSettings} />
-
-            <div className="flex flex-col gap-3 [grid-area:start] lg:self-end">
-              <div className="flex flex-wrap gap-3">
-                {route && s.boss?.record.checkpoint && (
-                  <button
-                    type="button"
-                    disabled={!canStart}
-                    onClick={() => runner.startBossRun(true)}
-                    className={`${btn.outline} h-16 flex-[1_1_220px] text-lg`}
-                  >
-                    <PlayIcon size={16} />
-                    From {s.boss.record.checkpoint.name} ({clock(s.boss.record.checkpoint.s)})
-                  </button>
-                )}
-                {route && s.savedSpot !== null && s.savedSpot >= 100 && (
-                  <button
-                    type="button"
-                    disabled={!canStart}
-                    onClick={() => runner.startRun(s.savedSpot!)}
-                    className={`${btn.outline} h-16 flex-[1_1_220px] text-lg`}
-                  >
-                    <PlayIcon size={16} />
-                    Resume from {km(s.savedSpot, 1)} km
-                  </button>
-                )}
-                <button
-                  type="button"
-                  disabled={!canStart}
-                  onClick={() => (s.boss ? runner.startBossRun(false) : runner.startRun(0))}
-                  className={`${btn.primary} h-16 flex-[1_1_220px] text-lg`}
-                >
-                  {s.boss ? (s.boss.record.attempts.length ? "Rematch" : "Fight the boss") : "Start route"}
-                  <ArrowRightIcon size={20} />
-                </button>
-              </div>
-              {s.sim && (
-                <p className="-mt-2 flex flex-wrap items-center justify-center gap-x-2 text-center text-sm text-mist">
-                  <span className="rounded-full bg-flame px-2.5 py-0.5 text-xs font-bold text-night">DEBUG</span>
-                  Runs are simulated and not saved.
-                  <button
-                    type="button"
-                    onClick={() => runner.setDebug(false)}
-                    className="cursor-pointer text-peri underline hover:text-white"
-                  >
-                    Turn off
-                  </button>
-                </p>
-              )}
-              {!canStart && (
-                <p className="-mt-2 text-center text-sm text-mist">
-                  {route ? "Link the treadmill or your watch to start." : "Load a route to start."}
-                </p>
-              )}
-            </div>
+        <section className="flex min-w-0 flex-[1.3_1_520px] flex-col gap-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="text-[30px] font-extrabold tracking-[-0.02em]">Pre-run check</h2>
+            <span
+              className={`inline-flex items-center gap-2 rounded-full bg-panel px-3.5 py-2 text-sm font-semibold ${ready === 3 ? "text-lime" : "text-haze"}`}
+            >
+              {ready === 3 && <CheckIcon size={14} />}
+              {ready} of 3 ready
+            </span>
           </div>
+
+          {s.status && (
+            <p role="status" className="rounded-2xl bg-raised px-4 py-3 text-sm text-haze">
+              {s.status}
+            </p>
+          )}
+
+          <div className="flex flex-wrap gap-4">
+            <DeviceCard
+              icon={<TreadmillIcon size={24} className="text-lime" />}
+              name="Treadmill"
+              detail={
+                s.treadmillConnected
+                  ? `FTMS · ${signed(s.incRange.min, 0)} to ${s.incRange.max}%${s.treadmillCanControl ? "" : " · read-only"}`
+                  : "Any FTMS treadmill"
+              }
+              linked={s.treadmillConnected}
+              onConnect={runner.connectTreadmill}
+              onDisconnect={runner.disconnectTreadmill}
+            />
+            <DeviceCard
+              icon={<WatchIcon size={24} className="text-pink" />}
+              name={s.watchConnected ? "Garmin watch" : "Garmin watch (optional)"}
+              detail={
+                s.watchConnected
+                  ? [
+                      s.watch.heartRate ? `HR ${s.watch.heartRate} bpm` : "Linked",
+                      s.watch.battery !== undefined && `${s.watch.battery}% battery`,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")
+                  : 'Start "Virtual Run" first'
+              }
+              linked={s.watchConnected}
+              onConnect={runner.toggleWatch}
+              onDisconnect={runner.toggleWatch}
+            />
+          </div>
+
+          {/* route */}
+          <div className="flex flex-col gap-3.5 rounded-3xl bg-panel p-5.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-0 items-start gap-2">
+                {route && (
+                  <CollapseButton open={routeOpen} onToggle={toggleRoute} label="route details" id="route-body" />
+                )}
+                <div className="min-w-0">
+                  <p className="text-[17px] font-bold">{route ? route.name : "No route yet"}</p>
+                  <p className="mt-0.5 text-sm text-mist">
+                    {route
+                      ? [
+                          route.fileName,
+                          `+${Math.round(route.ascent)} m / −${Math.round(route.descent)} m`,
+                          route.waypoints.length > 0 &&
+                            `${route.waypoints.length} aid station${route.waypoints.length === 1 ? "" : "s"}`,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")
+                      : "A GPX file with elevation, or build a loop on the map. Waypoints on the track show up as aid stations."}
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <BossTowersButton runner={runner} s={s} className={`${btn.outline} h-11 px-4.5 text-sm`} />
+                <RouteLibraryButton
+                  runner={runner}
+                  loadedId={route ? s.libraryId : null}
+                  className={`${btn.outline} h-11 px-4.5 text-sm`}
+                />
+                <Link to="/builder" className={`${btn.outline} h-11 px-4.5 text-sm`}>
+                  <RouteIcon size={16} />
+                  Build a loop
+                </Link>
+                <FileButton
+                  accept={GPX_ACCEPT}
+                  onFile={runner.loadGpx}
+                  className={`${route ? btn.outline : btn.primary} h-11 px-4.5 text-sm`}
+                >
+                  {route ? "Replace GPX" : "Load GPX"}
+                </FileButton>
+              </div>
+            </div>
+            {s.routeError && <Warning>{s.routeError}</Warning>}
+            {s.bossLoading && (
+              <p role="status" className="rounded-[14px] bg-raised px-3.5 py-3 text-sm text-haze">
+                Fetching the climb's road and elevation…
+              </p>
+            )}
+            {s.bossError && <Warning>{s.bossError}</Warning>}
+            {route && routeOpen && (
+              <div id="route-body" className="flex flex-col gap-3.5">
+                {!s.boss && <MiniProfile s={s} />}
+                <VideoSetting route={route} />
+              </div>
+            )}
+          </div>
+
+          {route && s.boss && <BossIntroCard s={s} runner={runner} />}
+
+          <InclineSettings s={s} onChange={runner.updateSettings} />
+
+          <div className="mt-auto flex flex-wrap gap-3">
+            {route && s.boss?.record.checkpoint && (
+              <button
+                type="button"
+                disabled={!canStart}
+                onClick={() => runner.startBossRun(true)}
+                className={`${btn.outline} h-16 flex-[1_1_220px] text-lg`}
+              >
+                <PlayIcon size={16} />
+                From {s.boss.record.checkpoint.name} ({clock(s.boss.record.checkpoint.s)})
+              </button>
+            )}
+            {route && s.savedSpot !== null && s.savedSpot >= 100 && (
+              <button
+                type="button"
+                disabled={!canStart}
+                onClick={() => runner.startRun(s.savedSpot!)}
+                className={`${btn.outline} h-16 flex-[1_1_220px] text-lg`}
+              >
+                <PlayIcon size={16} />
+                Resume from {km(s.savedSpot, 1)} km
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={!canStart}
+              onClick={() => (s.boss ? runner.startBossRun(false) : runner.startRun(0))}
+              className={`${btn.primary} h-16 flex-[1_1_220px] text-lg`}
+            >
+              {s.boss ? (s.boss.record.attempts.length ? "Rematch" : "Fight the boss") : "Start route"}
+              <ArrowRightIcon size={20} />
+            </button>
+          </div>
+          {s.sim && (
+            <p className="-mt-2 flex flex-wrap items-center justify-center gap-x-2 text-center text-sm text-mist">
+              <span className="rounded-full bg-flame px-2.5 py-0.5 text-xs font-bold text-night">DEBUG</span>
+              Runs are simulated and not saved.
+              <button
+                type="button"
+                onClick={() => runner.setDebug(false)}
+                className="cursor-pointer text-peri underline hover:text-white"
+              >
+                Turn off
+              </button>
+            </p>
+          )}
+          {!canStart && (
+            <p className="-mt-2 text-center text-sm text-mist">
+              {route ? "Link the treadmill or your watch to start." : "Load a route to start."}
+            </p>
+          )}
           <LogPanel text={s.log} />
         </section>
       </div>
@@ -293,7 +284,7 @@ function DeviceCard(p: {
   onDisconnect: () => void;
 }) {
   return (
-    <div className="flex min-w-0 flex-[1_1_240px] items-center gap-3.5 rounded-3xl bg-panel p-5 lg:flex-none lg:p-6">
+    <div className="flex min-w-0 flex-[1_1_240px] items-center gap-3.5 rounded-3xl bg-panel p-5">
       <span className="flex size-12 flex-none items-center justify-center rounded-2xl bg-raised">{p.icon}</span>
       <div className="min-w-0 flex-1">
         <p className="text-[17px] font-bold">{p.name}</p>
@@ -345,7 +336,7 @@ function MiniProfile({ s }: { s: Snapshot }) {
         padTop={40}
         padBottom={10}
         label={`Route elevation profile, highest point ${Math.round(top.ele)} m`}
-        className="h-[110px] overflow-hidden rounded-2xl bg-raised lg:h-[190px]"
+        className="h-[110px] overflow-hidden rounded-2xl bg-raised"
       >
         {(geo) => (
           <>
@@ -471,59 +462,111 @@ const SOURCES: { value: SourceSetting; label: string }[] = [
 
 function InclineSettings({ s, onChange }: { s: Snapshot; onChange: (p: Partial<Settings>) => void }) {
   const st = s.settings;
+  const [open, toggle] = useOpen("incline", false);
+  const summary = [
+    SOURCES.find((o) => o.value === st.source)?.label ?? "Auto",
+    `${signed(Number(st.minInc), 1).replace(/\.0$/, "")} to ${Number(st.maxInc)}%`,
+    st.hrZones ? "HR zones set" : "no HR zones",
+  ].join(" · ");
   return (
-    <div className="flex min-w-0 flex-col gap-4 rounded-3xl bg-panel p-5.5 [grid-area:settings] lg:grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)] lg:items-start lg:gap-x-8 lg:gap-y-5 lg:p-7">
-      <p className="text-[17px] font-bold lg:col-span-full">Incline settings</p>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <span id="source-label" className="text-sm font-bold">
-          Position from
-        </span>
-        <div
-          role="group"
-          aria-labelledby="source-label"
-          aria-describedby="help-source"
-          className="inline-flex rounded-full bg-raised p-1"
-        >
-          {SOURCES.map((o) => (
-            <button
-              key={o.value}
-              type="button"
-              aria-pressed={st.source === o.value}
-              onClick={() => onChange({ source: o.value })}
-              className={`h-10 cursor-pointer rounded-full px-4.5 text-sm font-bold ${
-                st.source === o.value ? "bg-lime text-night" : "text-white hover:bg-panel"
-              }`}
-            >
-              {o.label}
-            </button>
-          ))}
-        </div>
-        <span className="text-sm text-mist">{st.source === "auto" ? `Using ${s.activeSource}` : ""}</span>
-        <p id="help-source" className="basis-full text-xs leading-snug text-mist">
-          Which device says how far along the route you are. Auto uses the watch when it's linked, otherwise the
-          treadmill.
-        </p>
+    <div className="flex flex-col gap-4 rounded-3xl bg-panel p-5.5">
+      <div className="flex min-w-0 items-start gap-2">
+        <CollapseButton open={open} onToggle={toggle} label="incline settings" id="incline-body" />
+        <button type="button" onClick={toggle} className="min-w-0 cursor-pointer text-left" tabIndex={-1}>
+          <p className="text-[17px] font-bold">Incline settings</p>
+          {!open && <p className="mt-0.5 text-sm text-mist">{summary}</p>}
+        </button>
       </div>
-      <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2 lg:contents">
-        {INCLINE_FIELDS.map(({ key, label, unit, help, ...range }) => (
-          <label key={key} className="flex flex-col gap-1.5 text-[13px] font-medium text-mist">
-            {label}
-            <span className="flex h-13 items-center gap-1.5 rounded-[14px] bg-raised px-3.5 text-white focus-within:outline-3 focus-within:outline-lime">
-              <input
-                type="number"
-                inputMode="decimal"
-                value={st[key]}
-                {...range}
-                onChange={(e) => onChange({ [key]: e.target.value })}
-                aria-describedby={`help-${key}`}
-                className="w-full min-w-0 border-0 bg-transparent text-[22px] font-extrabold text-white outline-none"
-              />
-              {unit}
+      {open && (
+        <div id="incline-body" className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+            <span id="source-label" className="text-sm font-bold">
+              Position from
             </span>
-            <Help id={`help-${key}`}>{help(s)}</Help>
-          </label>
-        ))}
-      </div>
+            <div
+              role="group"
+              aria-labelledby="source-label"
+              aria-describedby="help-source"
+              className="inline-flex rounded-full bg-raised p-1"
+            >
+              {SOURCES.map((o) => (
+                <button
+                  key={o.value}
+                  type="button"
+                  aria-pressed={st.source === o.value}
+                  onClick={() => onChange({ source: o.value })}
+                  className={`h-10 cursor-pointer rounded-full px-4.5 text-sm font-bold ${
+                    st.source === o.value ? "bg-lime text-night" : "text-white hover:bg-panel"
+                  }`}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+            <span className="text-sm text-mist">{st.source === "auto" ? `Using ${s.activeSource}` : ""}</span>
+            <p id="help-source" className="basis-full text-xs leading-snug text-mist">
+              Which device says how far along the route you are. Auto uses the watch when it's linked, otherwise the
+              treadmill.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">
+            {INCLINE_FIELDS.map(({ key, label, unit, help, ...range }) => (
+              <label key={key} className="flex flex-col gap-1.5 text-[13px] font-medium text-mist">
+                {label}
+                <span className="flex h-13 items-center gap-1.5 rounded-[14px] bg-raised px-3.5 text-white focus-within:outline-3 focus-within:outline-lime">
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    value={st[key]}
+                    {...range}
+                    onChange={(e) => onChange({ [key]: e.target.value })}
+                    aria-describedby={`help-${key}`}
+                    className="w-full min-w-0 border-0 bg-transparent text-[22px] font-extrabold text-white outline-none"
+                  />
+                  {unit}
+                </span>
+                <Help id={`help-${key}`}>{help(s)}</Help>
+              </label>
+            ))}
+          </div>
+          <div className="flex flex-col gap-1.5 text-sm text-mist">
+            <ZonesSetting zones={st.hrZones} onChange={(z) => onChange({ hrZones: z })} />
+            <Help id="help-zones">With zones, the run screen shows which zone you're in.</Help>
+          </div>
+        </div>
+      )}
     </div>
+  );
+}
+
+/** A setup box's open state, remembered between visits. Starts at the default so the
+ * server render and the first client render agree, then picks up what was stored. */
+function useOpen(name: string, initial: boolean): [boolean, () => void] {
+  const [open, setOpen] = useState(initial);
+  useEffect(() => {
+    const stored = loadOpen()[name];
+    if (stored !== undefined) setOpen(stored);
+  }, [name]);
+  const toggle = () =>
+    setOpen((o) => {
+      storeOpen(name, !o);
+      return !o;
+    });
+  return [open, toggle];
+}
+
+function CollapseButton(p: { open: boolean; onToggle: () => void; label: string; id: string }) {
+  return (
+    <button
+      type="button"
+      onClick={p.onToggle}
+      aria-expanded={p.open}
+      aria-controls={p.id}
+      aria-label={`${p.open ? "Hide" : "Show"} ${p.label}`}
+      title={`${p.open ? "Hide" : "Show"} ${p.label}`}
+      className="-ml-1.5 flex size-7 flex-none cursor-pointer items-center justify-center rounded-full text-mist hover:bg-raised hover:text-white"
+    >
+      <ChevronDownIcon size={18} className={`transition-transform ${p.open ? "" : "-rotate-90"}`} />
+    </button>
   );
 }

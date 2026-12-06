@@ -128,3 +128,9 @@ export function storeVideo(routeKey: string | null, url: string) {
   }
   set(VIDEOS_KEY, { last: url || undefined, byRoute });
 }
+
+const OPEN_KEY = "inclinist:open";
+
+/** Which setup boxes are open, by name. A box that isn't listed uses its default. */
+export const loadOpen = (): Record<string, boolean> => get<Record<string, boolean>>(OPEN_KEY) ?? {};
+export const storeOpen = (name: string, open: boolean) => set(OPEN_KEY, { ...loadOpen(), [name]: open });

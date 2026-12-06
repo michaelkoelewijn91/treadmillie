@@ -228,3 +228,9 @@ export const VideoIcon = (p: IconProps) => (
     <path d="m10 9 5 3-5 3z" />
   </Stroke>
 );
+
+export const ChevronDownIcon = (p: IconProps) => (
+  <Stroke {...p}>
+    <path d="m6 9 6 6 6-6" />
+  </Stroke>
+);
