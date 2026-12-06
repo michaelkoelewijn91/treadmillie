@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
+import { Confetti, CountUp } from "./motion";
 import { hms, km, minSec } from "~/lib/format";
 import { ascentBetween, eleAt, findClimbs, type Climb } from "~/lib/route-analysis";
 import type { Sample, Snapshot, Inclinist } from "~/lib/inclinist";
@@ -29,7 +30,6 @@ export function SummaryView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
   const pos = Math.min(s.routeDist, route.total);
   const ranM = pos - session.startDist;
   const climbs = useMemo(() => findClimbs(route), [route]);
-  const avgPace = ranM > 50 ? minSec(Math.round(session.elapsedS / (ranM / 1000))) : "–";
   const leftM = route.total - pos;
   const leftUp = ascentBetween(route, pos, route.total);
   const ahead = climbs.filter((c) => c.endM > pos);
@@ -37,6 +37,10 @@ export function SummaryView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
   const boss = s.boss;
   const result = boss?.result ?? null;
   const share = boss ? bossShareText(s) : null;
+  // confetti for a gold rank, a first win or a new best
+  const celebrate =
+    result?.kind === "defeated" &&
+    (result.rank === "gold" || result.prevBestS === null || result.timeS < result.prevBestS);
 
   return (
     <div className="min-h-screen px-[clamp(16px,3vw,40px)] py-6.5">
@@ -45,6 +49,7 @@ export function SummaryView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
           className={`relative min-h-[340px] overflow-hidden rounded-[32px] p-10 ${finished ? "bg-dusk" : "bg-deep"}`}
         >
           {finished ? <SunriseScene /> : <StoppedScene />}
+          {celebrate && <Confetti />}
           {boss ? (
             <BossHero s={s} />
           ) : (
@@ -134,17 +139,26 @@ export function SummaryView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
 
         <div className="flex flex-wrap gap-5">
           <div className="grid min-w-0 flex-[2_1_640px] grid-cols-2 gap-4 md:grid-cols-3">
-            <Tile label="Time" value={hms(session.elapsedS)} valueClass="text-lime" />
-            <Tile label="Distance" value={km(ranM)} unit={finished ? "km" : `of ${km(route.total)} km`} />
+            <Tile label="Time" value={count(session.elapsedS, hms, 0)} valueClass="text-lime" />
+            <Tile label="Distance" value={count(ranM, (n) => km(n), 1)} unit={finished ? "km" : `of ${km(route.total)} km`} />
             <Tile
               label="Climbed"
-              value={`+${Math.round(session.climbedM)}`}
+              value={count(session.climbedM, (n) => `+${Math.round(n)}`, 2)}
               unit={finished ? "m" : `of ${Math.round(route.ascent)} m`}
               valueClass="text-flame"
             />
-            <Tile label="Avg pace" value={avgPace} unit="/km" />
-            <Tile label="Avg heart rate" value={session.hrAvg ?? "–"} unit="bpm" valueClass="text-pink" />
-            <Tile label="Energy" value={session.kcal ?? "–"} unit="kcal" />
+            <Tile
+              label="Avg pace"
+              value={ranM > 50 ? count(session.elapsedS / (ranM / 1000), (n) => minSec(Math.round(n)), 3) : "–"}
+              unit="/km"
+            />
+            <Tile
+              label="Avg heart rate"
+              value={session.hrAvg != null ? count(session.hrAvg, (n) => String(Math.round(n)), 4) : "–"}
+              unit="bpm"
+              valueClass="text-pink"
+            />
+            <Tile label="Energy" value={session.kcal != null ? count(session.kcal, (n) => String(Math.round(n)), 5) : "–"} unit="kcal" />
           </div>
 
           <section className="flex min-w-0 flex-[1_1_380px] flex-col gap-3 rounded-3xl bg-panel p-5.5">
@@ -238,6 +252,11 @@ function Legend({ color, children }: { color: string; children: string }) {
   );
 }
 
+/** A recap number that counts up from zero, the tiles one after another. */
+const count = (value: number, format: (n: number) => string, i: number) => (
+  <CountUp value={value} format={format} from={0} ms={1300} delay={250 + i * 90} />
+);
+
 function Tile({
   label,
   value,
@@ -245,7 +264,7 @@ function Tile({
   valueClass = "",
 }: {
   label: string;
-  value: string | number;
+  value: ReactNode;
   unit?: string;
   valueClass?: string;
 }) {
@@ -318,7 +337,7 @@ function BossHero({ s }: { s: Snapshot }) {
               : `Your best is still ${clock(result.prevBestS)}.`}
         </p>
         <div className="mt-5 flex flex-wrap gap-2.5">
-          <RankPill rank={result.rank} className="px-3.5 py-1.5 text-sm" />
+          <RankPill rank={result.rank} className="rank-drop shine px-3.5 py-1.5 text-sm" />
         </div>
       </div>
     );

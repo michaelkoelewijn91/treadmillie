@@ -1,6 +1,8 @@
+import { useEffect, useRef, useState } from "react";
 import { signed } from "~/lib/format";
 import { gradeAt, type GpxRoute } from "~/lib/gpx";
 import { ascentBetween, avgGrade, eleAt, gradeAhead, STEEP_GRADE } from "~/lib/route-analysis";
+import { CountUp } from "./motion";
 import { SCALE_MAX, SCALE_MIN, scaleFactor, type Snapshot, type Inclinist } from "~/lib/inclinist";
 
 // The run screen's incline panel: what the treadmill is doing and why,
@@ -54,12 +56,13 @@ export function InclinePanel({
         <div className={`flex flex-col gap-1.5 ${overlay ? "w-[165px] flex-none" : "flex-[1_1_240px]"}`}>
           <p className={`font-medium text-mist ${overlay ? "text-base" : "text-[15px]"}`}>Treadmill incline</p>
           <p
-            className={`leading-[0.92] font-extrabold tracking-[-0.04em] text-lime ${
+            className={`relative leading-[0.92] font-extrabold tracking-[-0.04em] text-lime ${
               overlay ? "text-[66px]" : "text-[clamp(64px,7vw,92px)]"
             }`}
           >
-            {signed(now, 1)}
+            <CountUp value={now} format={(n) => signed(Math.abs(n) < 0.05 ? 0 : n, 1)} />
             <span className={overlay ? "text-[32px]" : "text-[38px]"}>%</span>
+            <InclineNudge value={now} />
           </p>
           <p className={`mt-1 text-sm text-haze`}>
             {overlay ? "Route here" : "Route under your feet"}:{" "}
@@ -77,6 +80,26 @@ export function InclinePanel({
       {overlay && <InclineButtons s={s} runner={runner} step={step} canControl={canControl} why={why} compact />}
       <GradeAhead route={route} d={s.routeDist} compact={overlay} />
     </section>
+  );
+}
+
+/** A small arrow that flashes up or down when the treadmill's incline changes. */
+function InclineNudge({ value }: { value: number }) {
+  const prev = useRef(value);
+  const [nudge, setNudge] = useState<{ up: boolean; n: number } | null>(null);
+  useEffect(() => {
+    if (Math.abs(value - prev.current) >= 0.05) setNudge((x) => ({ up: value > prev.current, n: (x?.n ?? 0) + 1 }));
+    prev.current = value;
+  }, [value]);
+  if (!nudge) return null;
+  return (
+    <span
+      key={nudge.n}
+      aria-hidden="true"
+      className={`absolute top-0 -ml-1 inline-block text-[0.4em] ${nudge.up ? "nudge-up text-lime" : "nudge-down text-peri"}`}
+    >
+      {nudge.up ? "▲" : "▼"}
+    </span>
   );
 }
 
@@ -210,7 +233,7 @@ function ClimbLeftCard({
       <div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 rounded-2xl bg-raised/70 px-4.5 py-4">
         <p className="text-base font-medium text-haze">Climbing left</p>
         <p className="text-[44px] leading-none font-extrabold tracking-[-0.03em] text-lime">
-          {leftM}
+          <CountUp value={leftM} format={(n) => String(Math.round(n))} />
           <span className="ml-1 text-xl tracking-normal">m</span>
         </p>
         <p className="mt-1.5 text-sm text-white">+{climbed} m climbed</p>
@@ -244,7 +267,7 @@ function ClimbLeftCard({
       <div className="min-w-0">
         <p className="text-[15px] font-medium text-haze">Climbing left</p>
         <p className="text-[52px] leading-none font-extrabold tracking-[-0.03em] text-lime">
-          {leftM}
+          <CountUp value={leftM} format={(n) => String(Math.round(n))} />
           <span className="ml-1.5 text-2xl tracking-normal">m</span>
         </p>
         <p className="mt-1.5 text-sm text-white">+{climbed} m climbed so far</p>

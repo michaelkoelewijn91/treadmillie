@@ -103,10 +103,13 @@ export function SetupView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="text-[30px] font-extrabold tracking-[-0.02em]">Pre-run check</h2>
             <span
-              className={`inline-flex items-center gap-2 rounded-full bg-panel px-3.5 py-2 text-sm font-semibold ${ready === 3 ? "text-lime" : "text-haze"}`}
+              className={`inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-semibold transition-colors duration-500 ${ready === 3 ? "bg-lime text-night" : "bg-panel text-haze"}`}
             >
-              {ready === 3 && <CheckIcon size={14} />}
-              {ready} of 3 ready
+              {ready === 3 && <CheckIcon size={14} className="pop" />}
+              <span key={ready} className={`inline-block ${ready > 0 ? "pop" : ""}`}>
+                {ready}
+              </span>{" "}
+              of 3 ready
             </span>
           </div>
 

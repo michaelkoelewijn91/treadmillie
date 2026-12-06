@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useLinger } from "./motion";
 import {
   ATTACK_WARNING_M,
   bossHealth,
@@ -66,6 +67,7 @@ const avgGrade = (b: BossDef) => (b.expect.gainM / (b.expect.km * 1000)) * 100;
 export function BossTowersButton({ runner, s, className }: { runner: Inclinist; s: Snapshot; className: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
+  const shown = useLinger(open);
   useEffect(() => {
     const d = dialog.current;
     if (!d) return;
@@ -82,9 +84,9 @@ export function BossTowersButton({ runner, s, className }: { runner: Inclinist; 
         ref={dialog}
         onClose={() => setOpen(false)}
         aria-labelledby="towers-title"
-        className="m-auto max-h-[min(860px,calc(100dvh-32px))] w-[min(1040px,calc(100vw-32px))] rounded-[28px] bg-panel p-0 text-white backdrop:bg-night/80"
+        className="m-auto max-h-[min(860px,calc(100dvh-32px))] w-[min(1040px,calc(100vw-32px))] rounded-[28px] bg-panel p-0 text-white modal"
       >
-        {open && <TowersPanel runner={runner} s={s} onClose={() => setOpen(false)} />}
+        {shown && <TowersPanel runner={runner} s={s} onClose={() => setOpen(false)} />}
       </dialog>
     </>
   );
@@ -434,11 +436,15 @@ function bossLive(s: Snapshot) {
 export function BossHud({ s, besideSwitch = true }: { s: Snapshot; besideSwitch?: boolean }) {
   const b = bossLive(s);
   const { attack, pos } = b;
+  const hpFlash = useDrop(Math.ceil(b.hp * 10));
+  const survived = useSurvived(b.inAttack, attack?.startM);
   return (
     <section aria-label="Boss" className={`flex flex-col gap-2 ${besideSwitch ? "" : "w-full items-center"}`}>
       {/* on the stacked layout it stops short of the map's view switch in the top right */}
       <div
-        className={`flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-2xl bg-night/80 px-4 py-2.5 backdrop-blur-sm ${
+        // shakes once when an attack starts
+        key={b.inAttack ? `attack-${attack!.startM}` : "calm"}
+        className={`flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-2xl bg-night/80 px-4 py-2.5 backdrop-blur-sm ${b.inAttack ? "shake" : ""} ${
           besideSwitch ? "mr-[200px] sm:mr-[206px]" : "w-full"
         }`}
       >
@@ -454,10 +460,24 @@ export function BossHud({ s, besideSwitch = true }: { s: Snapshot; besideSwitch?
           aria-valuemax={100}
           aria-valuenow={Math.round(b.hp * 100)}
         >
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-flame to-pink transition-[width] duration-700"
-            style={{ width: `${b.hp * 100}%` }}
-          />
+          <div className="relative h-full">
+            {/* the lost health lingers in white for a moment, then drains away, like a game's health bar */}
+            <div
+              className="absolute inset-y-0 left-0 rounded-full bg-white/60 transition-[width] delay-700 duration-700 ease-in"
+              style={{ width: `${b.hp * 100}%` }}
+            />
+            <div
+              className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-flame to-pink transition-[width] duration-700"
+              style={{ width: `${b.hp * 100}%` }}
+            />
+            {hpFlash > 0 && (
+              <div
+                key={hpFlash}
+                className="hp-flash absolute inset-y-0 left-0 rounded-full bg-white"
+                style={{ width: `${b.hp * 100}%` }}
+              />
+            )}
+          </div>
         </div>
         <span className="ml-auto text-[13px] font-bold whitespace-nowrap text-haze sm:ml-0 sm:text-sm">
           {Math.round(b.hp * 100)}%<span className="hidden sm:inline"> HP</span>
@@ -470,16 +490,60 @@ export function BossHud({ s, besideSwitch = true }: { s: Snapshot; besideSwitch?
       {attack && (
         <p
           role="alert"
-          className={`flex items-center gap-2 ${besideSwitch ? "self-start" : "self-center"} rounded-2xl px-4 py-2 text-sm font-bold sm:text-[15px] ${b.inAttack ? "bg-flame text-night" : "bg-warn-bg text-warn"}`}
+          // slides in as a warning, and flashes again when the attack begins
+          key={`${attack.startM}-${b.inAttack}`}
+          className={`slide-down flex items-center gap-2 ${b.inAttack ? "attack-flash" : ""} ${besideSwitch ? "self-start" : "self-center"} rounded-2xl px-4 py-2 text-sm font-bold sm:text-[15px] ${b.inAttack ? "bg-flame text-night" : "bg-warn-bg text-warn"}`}
         >
-          <BoltIcon size={18} className="shrink-0" />
+          <BoltIcon size={18} className={`shrink-0 ${b.inAttack ? "flicker" : ""}`} />
           {b.inAttack
             ? `Attack! ${Math.round(attack.grade)}% for ${shortDist(attack.endM - pos)} more. Hold on.`
             : `Attack in ${shortDist(attack.startM - pos)}: ${Math.round(attack.grade)}% for ${shortDist(attack.endM - attack.startM)}`}
         </p>
       )}
+      {!attack && survived > 0 && (
+        <p
+          key={survived}
+          role="status"
+          className={`fade-away flex items-center gap-2 ${besideSwitch ? "self-start" : "self-center"} rounded-2xl bg-lime px-4 py-2 text-sm font-bold text-night sm:text-[15px]`}
+        >
+          <BoltIcon size={18} className="shrink-0" />
+          Attack survived.
+        </p>
+      )}
     </section>
   );
+}
+
+/** Counts each time `n` goes down, so a flash can replay on every step lost. */
+function useDrop(n: number) {
+  const prev = useRef(n);
+  const [drops, setDrops] = useState(0);
+  useEffect(() => {
+    if (n < prev.current) setDrops((d) => d + 1);
+    prev.current = n;
+  }, [n]);
+  return drops;
+}
+
+/** Counts attacks that just ended, for a short "survived" note. */
+function useSurvived(inAttack: boolean, startM: number | undefined) {
+  const was = useRef<number | null>(null);
+  const [count, setCount] = useState(0);
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (inAttack) was.current = startM ?? null;
+    else if (was.current !== null) {
+      was.current = null;
+      setCount((c) => c + 1);
+      setShown(true);
+    }
+  }, [inAttack, startM]);
+  useEffect(() => {
+    if (!shown) return;
+    const t = setTimeout(() => setShown(false), 2600);
+    return () => clearTimeout(t);
+  }, [shown, count]);
+  return shown ? count : 0;
 }
 
 /** Gold ghost, Silver target and the next landmark, as small chips over the run map. */

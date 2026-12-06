@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useLinger } from "./motion";
 import { hms, km } from "~/lib/format";
 import {
   deleteRoute,
@@ -51,6 +52,7 @@ export function RouteLibraryButton({
   const { routes, error } = useLibrary();
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
+  const shown = useLinger(open);
 
   useEffect(() => {
     const d = dialog.current;
@@ -71,9 +73,9 @@ export function RouteLibraryButton({
         ref={dialog}
         onClose={() => setOpen(false)}
         aria-labelledby="library-title"
-        className="m-auto max-h-[min(760px,calc(100dvh-32px))] w-[min(680px,calc(100vw-32px))] rounded-[28px] bg-panel p-0 text-white backdrop:bg-night/80"
+        className="m-auto max-h-[min(760px,calc(100dvh-32px))] w-[min(680px,calc(100vw-32px))] rounded-[28px] bg-panel p-0 text-white modal"
       >
-        {open && (
+        {shown && (
           <LibraryPanel
             routes={routes ?? []}
             loading={!routes}

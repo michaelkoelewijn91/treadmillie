@@ -1,6 +1,7 @@
 import "leaflet/dist/leaflet.css";
 import type { LatLngTuple, Map as LeafletMap, CircleMarker, Polyline } from "leaflet";
 import { useEffect, useRef } from "react";
+import { reducedMotion } from "./motion";
 
 // Leaflet with the free OpenStreetMap tiles (no key). They are light, so the
 // tile pane gets a CSS filter (app.css) that turns them into a night map.
@@ -127,7 +128,27 @@ export function RouteMap({ view, start, points, onPick, onMove, className = "" }
     const main = leaflet.polyline(ll, { color: LIME, weight: 4, opacity: 1, interactive: false }).addTo(m);
     line.current = { glow, main };
     marker.current?.bringToFront();
-    m.fitBounds(main.getBounds(), { padding: [32, 32], animate: false });
+    if (reducedMotion()) {
+      m.fitBounds(main.getBounds(), { padding: [32, 32], animate: false });
+      return;
+    }
+    // glide to the loop while it draws itself on from the start. pathLength="1" keeps
+    // the dash measured in "share of the loop", so the zoom can redraw the path under it.
+    m.flyToBounds(main.getBounds(), { padding: [32, 32], duration: 0.9 });
+    for (const pl of [glow, main]) {
+      const path = pl.getElement() as SVGPathElement | undefined;
+      if (!path) continue;
+      path.setAttribute("pathLength", "1");
+      path.classList.add("draw-on");
+      path.addEventListener(
+        "animationend",
+        () => {
+          path.classList.remove("draw-on");
+          path.removeAttribute("pathLength");
+        },
+        { once: true },
+      );
+    }
   };
   useEffect(() => setLine.current(), [points]);
 

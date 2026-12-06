@@ -17,8 +17,17 @@ const STARS: [number, number, number][] = [
   [1320, 90, 1.2],
 ];
 
-const Stars = ({ list = STARS, opacity = 1 }: { list?: [number, number, number][]; opacity?: number }) => (
-  <g fill="#fff" opacity={opacity}>
+const Stars = ({
+  list = STARS,
+  opacity = 1,
+  twinkle = false,
+}: {
+  list?: [number, number, number][];
+  opacity?: number;
+  /** a slow twinkle, for the setup hero only: it repaints its SVG while it runs */
+  twinkle?: boolean;
+}) => (
+  <g fill="#fff" opacity={opacity} className={twinkle ? "twinkle" : undefined}>
     {list.map(([cx, cy, r]) => (
       <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={r} />
     ))}
@@ -82,7 +91,9 @@ const SetupTrail = () => (
       strokeWidth="5"
       strokeDasharray="3 12"
       strokeLinecap="round"
+      className="march"
     />
+    <circle cx="320" cy="480" r="10" fill="var(--color-lime)" className="ping" />
     <circle cx="320" cy="480" r="10" fill="var(--color-lime)" />
   </>
 );
@@ -116,11 +127,17 @@ export function SetupScene() {
           </radialGradient>
         </defs>
         <rect width="600" height="850" fill="url(#setup-day-sky)" />
-        <circle cx="480" cy="330" r="130" fill="url(#setup-day-glow)" />
+        <g className="breathe">
+          <circle cx="480" cy="330" r="130" fill="url(#setup-day-glow)" />
+        </g>
         <circle cx="480" cy="330" r="50" fill="var(--color-moon)" />
-        <Cloud x={420} y={556} s={0.9} />
-        <Cloud x={560} y={250} s={0.6} opacity={0.75} />
-        <Cloud x={110} y={470} s={0.7} opacity={0.6} />
+        <g className="drift">
+          <Cloud x={420} y={556} s={0.9} />
+          <Cloud x={110} y={470} s={0.7} opacity={0.6} />
+        </g>
+        <g className="drift-slow">
+          <Cloud x={560} y={250} s={0.6} opacity={0.75} />
+        </g>
         <path d={SETUP_FAR} fill="#4a6cc4" />
         <path d="M320 480 L282 524 L300 516 L318 532 L338 514 L360 522 Z" fill="#eef4ff" />
         <path d="M510 520 L482 545 L498 541 L512 552 L526 540 L540 546 Z" fill="#eef4ff" />
@@ -143,6 +160,7 @@ export function SetupScene() {
         </defs>
         <rect width="600" height="850" fill="url(#setup-dawn-sky)" />
         <Stars
+          twinkle
           list={[
             [420, 60, 1.8],
             [520, 160, 1.4],
@@ -151,7 +169,9 @@ export function SetupScene() {
           ]}
           opacity={0.55}
         />
-        <circle cx="470" cy="560" r="96" fill="var(--color-flame)" opacity="0.35" />
+        <g className="breathe">
+          <circle cx="470" cy="560" r="96" fill="var(--color-flame)" opacity="0.35" />
+        </g>
         <circle cx="470" cy="560" r="64" fill="var(--color-moon)" />
         <path d={SETUP_FAR} fill="#4a2f6e" />
         <path d={SETUP_NEAR} fill="var(--color-dusk)" />
@@ -159,6 +179,7 @@ export function SetupScene() {
       </svg>
       <svg aria-hidden="true" viewBox="0 0 600 850" preserveAspectRatio="xMidYMax slice" className={`${SVG} sky-night`}>
         <Stars
+          twinkle
           list={[
             [420, 60, 2],
             [520, 160, 1.6],
@@ -200,8 +221,10 @@ export function SunriseScene() {
           ]}
         />
       </g>
-      <circle cx="1000" cy="330" r="110" fill="var(--color-flame)" />
-      <circle cx="1000" cy="330" r="80" fill="var(--color-sunrise)" />
+      <g className="sunrise">
+        <circle cx="1000" cy="330" r="110" fill="var(--color-flame)" />
+        <circle cx="1000" cy="330" r="80" fill="var(--color-sunrise)" />
+      </g>
       <path
         d="M0 330 L140 270 L260 310 L400 240 L540 300 L680 260 L820 320 L960 280 L1100 310 L1240 260 L1360 290 L1360 420 L0 420 Z"
         fill="var(--color-raised)"
@@ -210,6 +233,8 @@ export function SunriseScene() {
         d="M0 370 L180 330 L340 360 L520 320 L700 365 L900 335 L1080 370 L1260 340 L1360 360 L1360 420 L0 420 Z"
         fill="var(--color-night)"
       />
+      {/* the light comes up with the sun */}
+      <rect width="1360" height="420" fill="var(--color-night)" opacity="0" className="sky-warm" />
     </svg>
   );
 }
@@ -242,8 +267,10 @@ export function StoppedScene() {
         d="M0 360 L180 320 L340 350 L520 310 L700 355 L900 325 L1080 360 L1260 330 L1360 350 L1360 420 L0 420 Z"
         fill="var(--color-night)"
       />
-      <rect x="958" y="276" width="4" height="40" rx="2" fill="var(--color-lime)" />
-      <path d="M962 276 L990 284 L962 292 Z" fill="var(--color-lime)" />
+      <g className="plant">
+        <rect x="958" y="276" width="4" height="40" rx="2" fill="var(--color-lime)" />
+        <path d="M962 276 L990 284 L962 292 Z" fill="var(--color-lime)" />
+      </g>
     </svg>
   );
 }
