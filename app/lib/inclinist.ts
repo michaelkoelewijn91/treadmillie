@@ -17,6 +17,7 @@ import {
 } from "./storage";
 import { parseZones, type HrZones } from "./hr-zones";
 import {
+  listRoutes,
   loadGpxText,
   recordRun,
   renameRoute,
@@ -26,6 +27,7 @@ import {
   type RouteSource,
 } from "./library";
 import { Treadmill } from "./treadmill";
+import { fetchPackGpx, type PackRoute, type RoutePack } from "./packs";
 import { bossById, planBoss, rankFor, type BossDef, type BossPlan, type Rank } from "./bosses";
 import {
   addAttempt,
@@ -175,6 +177,8 @@ export interface Snapshot {
   /** id of a boss climb that's being fetched */
   bossLoading: string | null;
   bossError: string | null;
+  /** file of a route pack leg that's being loaded */
+  packLoading: string | null;
 
   /** debug mode (?debug=1): runs are simulated. null when it's off. */
   sim: SimState | null;
@@ -251,6 +255,7 @@ export class Inclinist {
   private boss: BossState | null = null;
   private bossLoading: string | null = null;
   private bossError: string | null = null;
+  private packLoading: string | null = null;
 
   private listeners = new Set<() => void>();
   private snapshot: Snapshot;
@@ -338,6 +343,7 @@ export class Inclinist {
       boss: this.boss,
       bossLoading: this.bossLoading,
       bossError: this.bossError,
+      packLoading: this.packLoading,
       sim: this.debugOn ? this.sim : null,
     };
   }
@@ -510,6 +516,36 @@ export class Inclinist {
       return this.emit();
     }
     this.useGpx(text, r.fileName, true, r.source, r.name);
+    this.emit();
+  };
+
+  /**
+   * Load a leg (or the full course) of a route pack. The library's copy is
+   * used when it's there, so a renamed leg keeps its name.
+   */
+  loadPackRoute = async (pack: RoutePack, r: PackRoute, name: string) => {
+    if (this.session && (this.session.state === "running" || this.session.state === "paused")) return;
+    this.packLoading = r.file;
+    this.routeError = null;
+    this.emit();
+    let text: string | undefined;
+    let libName: string | undefined;
+    try {
+      const kept = (await listRoutes().catch(() => [])).find((x) => x.id === r.id);
+      if (kept) {
+        text = await loadGpxText(kept.id);
+        libName = kept.name;
+      }
+      text ??= await fetchPackGpx(pack, r);
+    } catch (err) {
+      if (this.packLoading !== r.file) return;
+      this.packLoading = null;
+      this.routeError = errorMessage(err);
+      return this.emit();
+    }
+    if (this.packLoading !== r.file) return; // something else was picked meanwhile
+    this.packLoading = null;
+    this.useGpx(text, r.file, true, "pack", libName ?? name);
     this.emit();
   };
 

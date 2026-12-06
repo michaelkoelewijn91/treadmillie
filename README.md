@@ -137,6 +137,16 @@ pnpm run deploy
 
 The button stays hidden until both secrets are set. Changing the client secret signs everyone out (the cookie key comes from it). Notes from Strava's current API rules: Standard-tier API apps need the developer to have a Strava subscription, and a new app is limited to one connected athlete (you), which is all this needs.
 
+## Route packs
+
+**Route packs** on the setup screen opens ready-made courses split into legs of 4 to 15 km you run one at a time, each with the full course in one go too:
+
+- **UTMB** (2026 course): 176 km, about +10,000 m, in 18 legs cut at the aid stations, with the cols and huts on the way as waypoints.
+- **Western States** (2027 course): 161 km, about +5,100 m / −6,600 m, in 20 legs cut at the aid stations in the file (the first leg ends at the top of the Escarpment).
+
+- **The data:** each race's official course GPX, split by the scripts in `scripts/route-packs/` without changing a point (see the README there). The legs are static files in `public/packs/<pack>/`, so they need no server or API key.
+- **Progress:** a leg you load is added to the route library (marked "route pack"), so its runs and best time show up there and on the leg; a leg with a finished run gets a tick.
+
 ## Boss climbs
 
 **Boss climbs** on the setup screen opens five towers of famous real climbs: The Classics (Cauberg, Muur, Mur de Huy, La Redoute), French Alps & Provence, Pyrenees, Dolomites & Italian Alps and Skyrunning (vertical kilometres and Zegama). Each tower is a ladder from easiest to hardest: beat a floor to open the next one, and clear the Classics to open the mountain towers.
@@ -166,6 +176,7 @@ app/
     inclinist.ts      The app's behaviour and run session as a framework-free store
     storage.ts        localStorage: last route, settings, saved spot
     library.ts        Route library in IndexedDB: routes, run stats, export/import
+    packs.ts          Route packs (packs/*.ts are generated): legs, files, loading
     bosses.ts         Boss climbs: towers, ghost/target model, attacks, checkpoints
     boss-store.ts     Boss progress and fetched climbs in IndexedDB
     gpx-write.ts      GPX text from [lat, lon, ele] points
