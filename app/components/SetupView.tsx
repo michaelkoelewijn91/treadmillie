@@ -2,10 +2,18 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { km, signed } from "~/lib/format";
 import { capWarnings, estimateHours, summit } from "~/lib/route-analysis";
-import { routeKey, scaleFactor, type Settings, type Snapshot, type SourceSetting, type Inclinist } from "~/lib/inclinist";
+import {
+  routeKey,
+  scaleFactor,
+  type Settings,
+  type Snapshot,
+  type SourceSetting,
+  type Inclinist,
+} from "~/lib/inclinist";
 import {
   ArrowRightIcon,
   CheckIcon,
+  ChevronDownIcon,
   Logo,
   PlayIcon,
   RouteIcon,
@@ -14,7 +22,7 @@ import {
   WarningIcon,
   WatchIcon,
 } from "./icons";
-import { loadStage, loadVideo, storeStage, storeVideo } from "~/lib/storage";
+import { loadOpen, loadStage, loadVideo, storeOpen, storeStage, storeVideo } from "~/lib/storage";
 import { parseYouTubeId } from "~/lib/youtube";
 import type { GpxRoute } from "~/lib/gpx";
 import { BossIntroCard, BossTowersButton, clock } from "./Boss";
@@ -39,6 +47,7 @@ export function SetupView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
   const route = s.route;
   const canStart = !!route && (s.treadmillCanControl || s.watchConnected || !!s.sim);
   const ready = [s.treadmillConnected, s.watchConnected, !!route].filter(Boolean).length;
+  const [routeOpen, toggleRoute] = useOpen("route", true);
 
   return (
     <div className="min-h-screen px-[clamp(16px,3vw,40px)] py-6.5">
@@ -142,20 +151,25 @@ export function SetupView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
           {/* route */}
           <div className="flex flex-col gap-3.5 rounded-3xl bg-panel p-5.5">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-[17px] font-bold">{route ? route.name : "No route yet"}</p>
-                <p className="mt-0.5 text-sm text-mist">
-                  {route
-                    ? [
-                        route.fileName,
-                        `+${Math.round(route.ascent)} m / −${Math.round(route.descent)} m`,
-                        route.waypoints.length > 0 &&
-                          `${route.waypoints.length} aid station${route.waypoints.length === 1 ? "" : "s"}`,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")
-                    : "A GPX file with elevation, or build a loop on the map. Waypoints on the track show up as aid stations."}
-                </p>
+              <div className="flex min-w-0 items-start gap-2">
+                {route && (
+                  <CollapseButton open={routeOpen} onToggle={toggleRoute} label="route details" id="route-body" />
+                )}
+                <div className="min-w-0">
+                  <p className="text-[17px] font-bold">{route ? route.name : "No route yet"}</p>
+                  <p className="mt-0.5 text-sm text-mist">
+                    {route
+                      ? [
+                          route.fileName,
+                          `+${Math.round(route.ascent)} m / −${Math.round(route.descent)} m`,
+                          route.waypoints.length > 0 &&
+                            `${route.waypoints.length} aid station${route.waypoints.length === 1 ? "" : "s"}`,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")
+                      : "A GPX file with elevation, or build a loop on the map. Waypoints on the track show up as aid stations."}
+                  </p>
+                </div>
               </div>
               <div className="flex flex-wrap gap-2">
                 <BossTowersButton runner={runner} s={s} className={`${btn.outline} h-11 px-4.5 text-sm`} />
@@ -184,8 +198,12 @@ export function SetupView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
               </p>
             )}
             {s.bossError && <Warning>{s.bossError}</Warning>}
-            {route && !s.boss && <MiniProfile s={s} />}
-            {route && <VideoSetting route={route} />}
+            {route && routeOpen && (
+              <div id="route-body" className="flex flex-col gap-3.5">
+                {!s.boss && <MiniProfile s={s} />}
+                <VideoSetting route={route} />
+              </div>
+            )}
           </div>
 
           {route && s.boss && <BossIntroCard s={s} runner={runner} />}
@@ -444,63 +462,111 @@ const SOURCES: { value: SourceSetting; label: string }[] = [
 
 function InclineSettings({ s, onChange }: { s: Snapshot; onChange: (p: Partial<Settings>) => void }) {
   const st = s.settings;
+  const [open, toggle] = useOpen("incline", false);
+  const summary = [
+    SOURCES.find((o) => o.value === st.source)?.label ?? "Auto",
+    `${signed(Number(st.minInc), 1).replace(/\.0$/, "")} to ${Number(st.maxInc)}%`,
+    st.hrZones ? "HR zones set" : "no HR zones",
+  ].join(" · ");
   return (
     <div className="flex flex-col gap-4 rounded-3xl bg-panel p-5.5">
-      <p className="text-[17px] font-bold">Incline settings</p>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <span id="source-label" className="text-sm font-bold">
-          Position from
-        </span>
-        <div
-          role="group"
-          aria-labelledby="source-label"
-          aria-describedby="help-source"
-          className="inline-flex rounded-full bg-raised p-1"
-        >
-          {SOURCES.map((o) => (
-            <button
-              key={o.value}
-              type="button"
-              aria-pressed={st.source === o.value}
-              onClick={() => onChange({ source: o.value })}
-              className={`h-10 cursor-pointer rounded-full px-4.5 text-sm font-bold ${
-                st.source === o.value ? "bg-lime text-night" : "text-white hover:bg-panel"
-              }`}
-            >
-              {o.label}
-            </button>
-          ))}
-        </div>
-        <span className="text-sm text-mist">{st.source === "auto" ? `Using ${s.activeSource}` : ""}</span>
-        <p id="help-source" className="basis-full text-xs leading-snug text-mist">
-          Which device says how far along the route you are. Auto uses the watch when it's linked, otherwise the
-          treadmill.
-        </p>
+      <div className="flex min-w-0 items-start gap-2">
+        <CollapseButton open={open} onToggle={toggle} label="incline settings" id="incline-body" />
+        <button type="button" onClick={toggle} className="min-w-0 cursor-pointer text-left" tabIndex={-1}>
+          <p className="text-[17px] font-bold">Incline settings</p>
+          {!open && <p className="mt-0.5 text-sm text-mist">{summary}</p>}
+        </button>
       </div>
-      <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">
-        {INCLINE_FIELDS.map(({ key, label, unit, help, ...range }) => (
-          <label key={key} className="flex flex-col gap-1.5 text-[13px] font-medium text-mist">
-            {label}
-            <span className="flex h-13 items-center gap-1.5 rounded-[14px] bg-raised px-3.5 text-white focus-within:outline-3 focus-within:outline-lime">
-              <input
-                type="number"
-                inputMode="decimal"
-                value={st[key]}
-                {...range}
-                onChange={(e) => onChange({ [key]: e.target.value })}
-                aria-describedby={`help-${key}`}
-                className="w-full min-w-0 border-0 bg-transparent text-[22px] font-extrabold text-white outline-none"
-              />
-              {unit}
+      {open && (
+        <div id="incline-body" className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+            <span id="source-label" className="text-sm font-bold">
+              Position from
             </span>
-            <Help id={`help-${key}`}>{help(s)}</Help>
-          </label>
-        ))}
-      </div>
-      <div className="flex flex-col gap-1.5 text-sm text-mist">
-        <ZonesSetting zones={st.hrZones} onChange={(z) => onChange({ hrZones: z })} />
-        <Help id="help-zones">With zones, the run screen shows which zone you're in.</Help>
-      </div>
+            <div
+              role="group"
+              aria-labelledby="source-label"
+              aria-describedby="help-source"
+              className="inline-flex rounded-full bg-raised p-1"
+            >
+              {SOURCES.map((o) => (
+                <button
+                  key={o.value}
+                  type="button"
+                  aria-pressed={st.source === o.value}
+                  onClick={() => onChange({ source: o.value })}
+                  className={`h-10 cursor-pointer rounded-full px-4.5 text-sm font-bold ${
+                    st.source === o.value ? "bg-lime text-night" : "text-white hover:bg-panel"
+                  }`}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+            <span className="text-sm text-mist">{st.source === "auto" ? `Using ${s.activeSource}` : ""}</span>
+            <p id="help-source" className="basis-full text-xs leading-snug text-mist">
+              Which device says how far along the route you are. Auto uses the watch when it's linked, otherwise the
+              treadmill.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">
+            {INCLINE_FIELDS.map(({ key, label, unit, help, ...range }) => (
+              <label key={key} className="flex flex-col gap-1.5 text-[13px] font-medium text-mist">
+                {label}
+                <span className="flex h-13 items-center gap-1.5 rounded-[14px] bg-raised px-3.5 text-white focus-within:outline-3 focus-within:outline-lime">
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    value={st[key]}
+                    {...range}
+                    onChange={(e) => onChange({ [key]: e.target.value })}
+                    aria-describedby={`help-${key}`}
+                    className="w-full min-w-0 border-0 bg-transparent text-[22px] font-extrabold text-white outline-none"
+                  />
+                  {unit}
+                </span>
+                <Help id={`help-${key}`}>{help(s)}</Help>
+              </label>
+            ))}
+          </div>
+          <div className="flex flex-col gap-1.5 text-sm text-mist">
+            <ZonesSetting zones={st.hrZones} onChange={(z) => onChange({ hrZones: z })} />
+            <Help id="help-zones">With zones, the run screen shows which zone you're in.</Help>
+          </div>
+        </div>
+      )}
     </div>
+  );
+}
+
+/** A setup box's open state, remembered between visits. Starts at the default so the
+ * server render and the first client render agree, then picks up what was stored. */
+function useOpen(name: string, initial: boolean): [boolean, () => void] {
+  const [open, setOpen] = useState(initial);
+  useEffect(() => {
+    const stored = loadOpen()[name];
+    if (stored !== undefined) setOpen(stored);
+  }, [name]);
+  const toggle = () =>
+    setOpen((o) => {
+      storeOpen(name, !o);
+      return !o;
+    });
+  return [open, toggle];
+}
+
+function CollapseButton(p: { open: boolean; onToggle: () => void; label: string; id: string }) {
+  return (
+    <button
+      type="button"
+      onClick={p.onToggle}
+      aria-expanded={p.open}
+      aria-controls={p.id}
+      aria-label={`${p.open ? "Hide" : "Show"} ${p.label}`}
+      title={`${p.open ? "Hide" : "Show"} ${p.label}`}
+      className="-ml-1.5 flex size-7 flex-none cursor-pointer items-center justify-center rounded-full text-mist hover:bg-raised hover:text-white"
+    >
+      <ChevronDownIcon size={18} className={`transition-transform ${p.open ? "" : "-rotate-90"}`} />
+    </button>
   );
 }
