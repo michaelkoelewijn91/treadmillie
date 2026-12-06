@@ -58,7 +58,7 @@ Worker secrets set with `wrangler secret put` live in Cloudflare and are kept ac
 
 ### PR previews
 
-`.github/workflows/preview.yml` gives every pull request its own copy of the app, a [Worker Preview](https://developers.cloudflare.com/workers/previews/) at `https://pr-<number>-inclinist.<your-subdomain>.workers.dev`. It runs `pnpm run deploy:preview` on each push, posts the link as one comment on the PR (updated on every push), and deletes the Preview when the PR is merged or closed. It uses the same two repository secrets as the deploy workflow, and skips PRs from forks. Previews are public, but `workers.dev` sends `noindex`.
+Add the **preview PR** label to a pull request to get its own copy of the app, a [Worker Preview](https://developers.cloudflare.com/workers/previews/) at `https://pr-<number>-inclinist.<your-subdomain>.workers.dev`. `.github/workflows/preview.yml` runs `pnpm run deploy:preview` when the label is added and on every push while it's there, and posts the link as one comment on the PR (updated each time). Removing the label, or merging or closing the PR, deletes the Preview. PRs without the label get no preview. It uses the same two repository secrets as the deploy workflow, and skips PRs from forks. Previews are public, but `workers.dev` sends `noindex`.
 
 Previews don't share production's secrets. Set the ones they need once, for all new Previews:
 

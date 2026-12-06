@@ -15,8 +15,9 @@
   "observability": {
     "enabled": true
   },
-  // Worker Previews: every pull request gets its own copy of the app at
-  // https://pr-<number>-inclinist.<subdomain>.workers.dev, made by
+  // Worker Previews: a pull request with the "preview PR" label gets its own
+  // copy of the app at https://pr-<number>-inclinist.<subdomain>.workers.dev,
+  // made by
   // .github/workflows/preview.yml with `wrangler preview`. Previews don't get
   // production's vars or secrets; anything they need goes here (vars) or in
   // the Preview base config (secrets, `wrangler preview base-config secret

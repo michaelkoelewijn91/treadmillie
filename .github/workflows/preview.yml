@@ -1,17 +1,13 @@
 name: PR preview
 
-# Gives every pull request its own copy of the app on Cloudflare (a Worker
-# Preview, made with `wrangler preview`), and posts the link as one comment on
-# the PR that is updated on every push. When the PR is merged or closed, the
-# Preview is deleted. Production is untouched: that is deploy.yml's job.
+# Gives a pull request its own copy of the app on Cloudflare (a Worker
+# Preview, made with `wrangler preview`) while it has the "preview PR" label,
+# and posts the link as one comment on the PR that is updated on every push.
+# Removing the label, or merging or closing the PR, deletes the Preview.
+# Production is untouched: that is deploy.yml's job.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, closed]
-
-# One run per PR at a time; a newer push cancels an older preview build.
-concurrency:
-  group: preview-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+    types: [opened, synchronize, reopened, labeled, unlabeled, closed]
 
 permissions:
   contents: read
@@ -19,13 +15,24 @@ permissions:
 
 env:
   PREVIEW_NAME: pr-${{ github.event.pull_request.number }}
+  PREVIEW_LABEL: preview PR
 
 jobs:
   deploy:
+    # Runs when the label is added, and on pushes to a PR that has it.
     # Fork PRs don't get the repo's secrets, so they're skipped.
     if: >-
-      github.event.action != 'closed' &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event.pull_request.head.repo.full_name == github.repository && (
+        (github.event.action == 'labeled' && github.event.label.name == 'preview PR' &&
+          github.event.pull_request.state == 'open') ||
+        (contains(fromJSON('["opened", "synchronize", "reopened"]'), github.event.action) &&
+          contains(github.event.pull_request.labels.*.name, 'preview PR'))
+      )
+    # One preview job per PR at a time; a newer one cancels an older build.
+    # (Set per job, so runs for unrelated label changes don't cancel anything.)
+    concurrency:
+      group: preview-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -75,7 +82,7 @@ jobs:
               "",
               `**${process.env.PREVIEW_URL}**`,
               "",
-              `Built from ${sha.slice(0, 7)} at ${when}. Updates on every push; deleted when this PR is merged or closed.`,
+              `Built from ${sha.slice(0, 7)} at ${when}. Updates on every push; deleted when the "${process.env.PREVIEW_LABEL}" label is removed or this PR is merged or closed.`,
             ].join("\n");
             const { owner, repo } = context.repo;
             const issue_number = context.issue.number;
@@ -85,9 +92,15 @@ jobs:
             else await github.rest.issues.createComment({ owner, repo, issue_number, body });
 
   cleanup:
+    # Runs when the label is removed, or when a labeled PR is merged or closed.
     if: >-
-      github.event.action == 'closed' &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event.pull_request.head.repo.full_name == github.repository && (
+        (github.event.action == 'unlabeled' && github.event.label.name == 'preview PR') ||
+        (github.event.action == 'closed' && contains(github.event.pull_request.labels.*.name, 'preview PR'))
+      )
+    concurrency:
+      group: preview-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -122,11 +135,9 @@ jobs:
             const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 });
             const mine = comments.find((c) => c.body?.startsWith(marker));
             if (!mine) return;
-            const merged = context.payload.pull_request.merged;
-            const body = [
-              marker,
-              "### Preview",
-              "",
-              `Removed: this PR was ${merged ? "merged" : "closed"}.`,
-            ].join("\n");
+            const why =
+              context.payload.action === "unlabeled"
+                ? `the "${process.env.PREVIEW_LABEL}" label was removed. Add it again for a new preview`
+                : `this PR was ${context.payload.pull_request.merged ? "merged" : "closed"}`;
+            const body = [marker, "### Preview", "", `Removed: ${why}.`].join("\n");
             await github.rest.issues.updateComment({ owner, repo, comment_id: mine.id, body });
