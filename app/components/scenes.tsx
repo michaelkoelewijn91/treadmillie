@@ -100,23 +100,27 @@ const Cloud = ({ x, y, s = 1, opacity = 0.9 }: { x: number; y: number; s?: numbe
  * Night has a moon and stars, morning a sunrise, day a blue sky with a sun;
  * all three are rendered and CSS shows the one for <html data-sky>.
  */
-export function SetupScene() {
+export function SetupScene({ wide = false }: { wide?: boolean }) {
+  // the wide banner crops to the band with the sun or moon, the peak and the trail's top
+  const view = wide ? "0 270 600 400" : "0 0 600 850";
+  const fit = wide ? "xMidYMid slice" : "xMidYMax slice";
+  const id = (name: string) => (wide ? `${name}-wide` : name);
   return (
     <>
-      <svg aria-hidden="true" viewBox="0 0 600 850" preserveAspectRatio="xMidYMax slice" className={`${SVG} sky-day`}>
+      <svg aria-hidden="true" viewBox={view} preserveAspectRatio={fit} className={`${SVG} sky-day`}>
         <defs>
-          <linearGradient id="setup-day-sky" x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id={id("setup-day-sky")} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="#2453b3" />
             <stop offset="0.45" stopColor="#3d7ad6" />
             <stop offset="0.8" stopColor="#8cc4f0" />
           </linearGradient>
-          <radialGradient id="setup-day-glow">
+          <radialGradient id={id("setup-day-glow")}>
             <stop offset="0" stopColor="#fff6cf" stopOpacity="0.7" />
             <stop offset="1" stopColor="#fff6cf" stopOpacity="0" />
           </radialGradient>
         </defs>
-        <rect width="600" height="850" fill="url(#setup-day-sky)" />
-        <circle cx="480" cy="330" r="130" fill="url(#setup-day-glow)" />
+        <rect width="600" height="850" fill={`url(#${id("setup-day-sky")})`} />
+        <circle cx="480" cy="330" r="130" fill={`url(#${id("setup-day-glow")})`} />
         <circle cx="480" cy="330" r="50" fill="var(--color-moon)" />
         <Cloud x={420} y={556} s={0.9} />
         <Cloud x={560} y={250} s={0.6} opacity={0.75} />
@@ -127,21 +131,16 @@ export function SetupScene() {
         <path d={SETUP_NEAR} fill="#2f3f94" />
         <SetupTrail />
       </svg>
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 600 850"
-        preserveAspectRatio="xMidYMax slice"
-        className={`${SVG} sky-morning`}
-      >
+      <svg aria-hidden="true" viewBox={view} preserveAspectRatio={fit} className={`${SVG} sky-morning`}>
         <defs>
-          <linearGradient id="setup-dawn-sky" x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id={id("setup-dawn-sky")} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="var(--color-hero)" />
             <stop offset="0.35" stopColor="#3a2a6e" />
             <stop offset="0.55" stopColor="#8a4278" />
             <stop offset="0.72" stopColor="var(--color-sunrise)" />
           </linearGradient>
         </defs>
-        <rect width="600" height="850" fill="url(#setup-dawn-sky)" />
+        <rect width="600" height="850" fill={`url(#${id("setup-dawn-sky")})`} />
         <Stars
           list={[
             [420, 60, 1.8],
@@ -157,7 +156,7 @@ export function SetupScene() {
         <path d={SETUP_NEAR} fill="var(--color-dusk)" />
         <SetupTrail />
       </svg>
-      <svg aria-hidden="true" viewBox="0 0 600 850" preserveAspectRatio="xMidYMax slice" className={`${SVG} sky-night`}>
+      <svg aria-hidden="true" viewBox={view} preserveAspectRatio={fit} className={`${SVG} sky-night`}>
         <Stars
           list={[
             [420, 60, 2],

@@ -49,16 +49,21 @@ export function SetupView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
 
   return (
     <div className="min-h-screen px-[clamp(16px,3vw,40px)] py-6.5">
-      <div className="mx-auto flex max-w-[1600px] flex-wrap items-stretch gap-6">
+      <div className="mx-auto flex max-w-[1360px] flex-wrap items-stretch gap-6 lg:gap-8">
         {/* hero */}
-        {/* wide screens: a narrower poster that stays in view, so the checks get two columns beside it */}
-        <section className="relative min-h-[560px] min-w-0 flex-[1_1_460px] overflow-hidden rounded-[32px] bg-hero p-10 lg:min-h-[848px] xl:sticky xl:top-6.5 xl:h-[calc(100dvh-52px)] xl:min-h-[680px] xl:w-[clamp(360px,28vw,480px)] xl:flex-none xl:self-start">
-          <SetupScene />
+        {/* a tall poster on small screens; a wide banner across the top from lg */}
+        <section className="relative min-h-[560px] min-w-0 flex-[1_1_460px] overflow-hidden rounded-[32px] bg-hero p-10 lg:min-h-[340px] lg:basis-full lg:px-12 lg:py-11">
+          <div className="lg:hidden">
+            <SetupScene />
+          </div>
+          <div className="absolute inset-y-0 right-0 hidden w-[46%] [mask-image:linear-gradient(to_right,transparent,black_30%)] lg:block">
+            <SetupScene wide />
+          </div>
           <div className="relative flex items-center gap-3">
             <Logo size={34} />
             <span className="text-[22px] font-extrabold">Inclinist</span>
           </div>
-          <h1 className="relative mt-14 text-[clamp(44px,5vw,64px)] xl:text-[clamp(44px,3.6vw,60px)] leading-none font-extrabold tracking-[-0.03em] [overflow-wrap:anywhere]">
+          <h1 className="relative mt-14 text-[clamp(44px,5vw,64px)] lg:mt-10 lg:max-w-[52%] leading-none font-extrabold tracking-[-0.03em] [overflow-wrap:anywhere]">
             {route && s.boss ? (
               <>
                 <Tonight cap /> boss:
@@ -98,26 +103,29 @@ export function SetupView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
         </section>
 
         {/* checklist */}
-        <section className="flex min-w-0 flex-[1.3_1_520px] flex-col gap-4">
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 className="text-[30px] font-extrabold tracking-[-0.02em]">Pre-run check</h2>
-            <span
-              className={`inline-flex items-center gap-2 rounded-full bg-panel px-3.5 py-2 text-sm font-semibold ${ready === 3 ? "text-lime" : "text-haze"}`}
-            >
-              {ready === 3 && <CheckIcon size={14} />}
-              {ready} of 3 ready
-            </span>
-          </div>
+        <section className="flex min-w-0 flex-[1.3_1_520px] flex-col gap-4 lg:gap-5">
+          {/* one column on small screens; from lg the route gets the wide left column, and the
+              check (gear, zones, start) sits beside it like a sidebar; settings run full width below */}
+          <div className="grid grid-cols-1 gap-4 [grid-template-areas:'head'_'gear'_'route'_'settings'_'start'] lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)] lg:grid-rows-[auto_auto_1fr_auto] lg:gap-x-6 lg:gap-y-5 lg:[grid-template-areas:'route_head'_'route_gear'_'route_start'_'settings_settings']">
+            <div className="flex flex-col gap-4 [grid-area:head]">
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 className="text-[30px] font-extrabold tracking-[-0.02em]">Pre-run check</h2>
+                <span
+                  className={`inline-flex items-center gap-2 rounded-full bg-panel px-3.5 py-2 text-sm font-semibold ${ready === 3 ? "text-lime" : "text-haze"}`}
+                >
+                  {ready === 3 && <CheckIcon size={14} />}
+                  {ready} of 3 ready
+                </span>
+              </div>
 
-          {s.status && (
-            <p role="status" className="rounded-2xl bg-raised px-4 py-3 text-sm text-haze">
-              {s.status}
-            </p>
-          )}
+              {s.status && (
+                <p role="status" className="rounded-2xl bg-raised px-4 py-3 text-sm text-haze">
+                  {s.status}
+                </p>
+              )}
+            </div>
 
-          {/* one column until xl; then the route on the left, gear and settings on the right */}
-          <div className="grid grid-cols-1 gap-4 [grid-template-areas:'gear'_'route'_'settings'] xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] xl:grid-rows-[auto_1fr] xl:items-start xl:[grid-template-areas:'route_gear'_'route_settings']">
-            <div className="flex flex-wrap gap-4 [grid-area:gear]">
+            <div className="flex flex-wrap gap-4 [grid-area:gear] lg:flex-col">
               <DeviceCard
                 icon={<TreadmillIcon size={24} className="text-lime" />}
                 name="Treadmill"
@@ -147,11 +155,15 @@ export function SetupView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
                 onConnect={runner.toggleWatch}
                 onDisconnect={runner.toggleWatch}
               />
+              <div className="flex min-w-0 flex-[1_1_100%] flex-col gap-1.5 rounded-3xl bg-panel p-5 text-sm text-mist lg:flex-none lg:p-6">
+                <ZonesSetting zones={s.settings.hrZones} onChange={(z) => runner.updateSettings({ hrZones: z })} />
+                <Help id="help-zones">With zones, the run screen shows which zone you're in.</Help>
+              </div>
             </div>
 
             {/* route */}
-            <div className="flex min-w-0 flex-col gap-4 [grid-area:route]">
-              <div className="flex flex-col gap-3.5 rounded-3xl bg-panel p-5.5">
+            <div className="flex min-w-0 flex-col gap-4 [grid-area:route] lg:gap-6">
+              <div className="flex flex-col gap-3.5 rounded-3xl bg-panel p-5.5 lg:gap-4.5 lg:p-7">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-[17px] font-bold">{route ? route.name : "No route yet"}</p>
@@ -168,7 +180,7 @@ export function SetupView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
                         : "A GPX file with elevation, or build a loop on the map. Waypoints on the track show up as aid stations."}
                     </p>
                   </div>
-                  <div className="flex flex-wrap gap-2 xl:grid xl:w-full xl:grid-cols-2 xl:[&>*]:w-full">
+                  <div className="flex flex-wrap gap-2">
                     <BossTowersButton runner={runner} s={s} className={`${btn.outline} h-11 px-4.5 text-sm`} />
                     <RouteLibraryButton
                       runner={runner}
@@ -203,59 +215,61 @@ export function SetupView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
             </div>
 
             <InclineSettings s={s} onChange={runner.updateSettings} />
-          </div>
 
-          <div className="mt-auto flex flex-wrap gap-3">
-            {route && s.boss?.record.checkpoint && (
-              <button
-                type="button"
-                disabled={!canStart}
-                onClick={() => runner.startBossRun(true)}
-                className={`${btn.outline} h-16 flex-[1_1_220px] text-lg`}
-              >
-                <PlayIcon size={16} />
-                From {s.boss.record.checkpoint.name} ({clock(s.boss.record.checkpoint.s)})
-              </button>
-            )}
-            {route && s.savedSpot !== null && s.savedSpot >= 100 && (
-              <button
-                type="button"
-                disabled={!canStart}
-                onClick={() => runner.startRun(s.savedSpot!)}
-                className={`${btn.outline} h-16 flex-[1_1_220px] text-lg`}
-              >
-                <PlayIcon size={16} />
-                Resume from {km(s.savedSpot, 1)} km
-              </button>
-            )}
-            <button
-              type="button"
-              disabled={!canStart}
-              onClick={() => (s.boss ? runner.startBossRun(false) : runner.startRun(0))}
-              className={`${btn.primary} h-16 flex-[1_1_220px] text-lg`}
-            >
-              {s.boss ? (s.boss.record.attempts.length ? "Rematch" : "Fight the boss") : "Start route"}
-              <ArrowRightIcon size={20} />
-            </button>
+            <div className="flex flex-col gap-3 [grid-area:start] lg:self-end">
+              <div className="flex flex-wrap gap-3">
+                {route && s.boss?.record.checkpoint && (
+                  <button
+                    type="button"
+                    disabled={!canStart}
+                    onClick={() => runner.startBossRun(true)}
+                    className={`${btn.outline} h-16 flex-[1_1_220px] text-lg`}
+                  >
+                    <PlayIcon size={16} />
+                    From {s.boss.record.checkpoint.name} ({clock(s.boss.record.checkpoint.s)})
+                  </button>
+                )}
+                {route && s.savedSpot !== null && s.savedSpot >= 100 && (
+                  <button
+                    type="button"
+                    disabled={!canStart}
+                    onClick={() => runner.startRun(s.savedSpot!)}
+                    className={`${btn.outline} h-16 flex-[1_1_220px] text-lg`}
+                  >
+                    <PlayIcon size={16} />
+                    Resume from {km(s.savedSpot, 1)} km
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={!canStart}
+                  onClick={() => (s.boss ? runner.startBossRun(false) : runner.startRun(0))}
+                  className={`${btn.primary} h-16 flex-[1_1_220px] text-lg`}
+                >
+                  {s.boss ? (s.boss.record.attempts.length ? "Rematch" : "Fight the boss") : "Start route"}
+                  <ArrowRightIcon size={20} />
+                </button>
+              </div>
+              {s.sim && (
+                <p className="-mt-2 flex flex-wrap items-center justify-center gap-x-2 text-center text-sm text-mist">
+                  <span className="rounded-full bg-flame px-2.5 py-0.5 text-xs font-bold text-night">DEBUG</span>
+                  Runs are simulated and not saved.
+                  <button
+                    type="button"
+                    onClick={() => runner.setDebug(false)}
+                    className="cursor-pointer text-peri underline hover:text-white"
+                  >
+                    Turn off
+                  </button>
+                </p>
+              )}
+              {!canStart && (
+                <p className="-mt-2 text-center text-sm text-mist">
+                  {route ? "Link the treadmill or your watch to start." : "Load a route to start."}
+                </p>
+              )}
+            </div>
           </div>
-          {s.sim && (
-            <p className="-mt-2 flex flex-wrap items-center justify-center gap-x-2 text-center text-sm text-mist">
-              <span className="rounded-full bg-flame px-2.5 py-0.5 text-xs font-bold text-night">DEBUG</span>
-              Runs are simulated and not saved.
-              <button
-                type="button"
-                onClick={() => runner.setDebug(false)}
-                className="cursor-pointer text-peri underline hover:text-white"
-              >
-                Turn off
-              </button>
-            </p>
-          )}
-          {!canStart && (
-            <p className="-mt-2 text-center text-sm text-mist">
-              {route ? "Link the treadmill or your watch to start." : "Load a route to start."}
-            </p>
-          )}
           <LogPanel text={s.log} />
         </section>
       </div>
@@ -279,7 +293,7 @@ function DeviceCard(p: {
   onDisconnect: () => void;
 }) {
   return (
-    <div className="flex min-w-0 flex-[1_1_240px] items-center gap-3.5 rounded-3xl bg-panel p-5">
+    <div className="flex min-w-0 flex-[1_1_240px] items-center gap-3.5 rounded-3xl bg-panel p-5 lg:flex-none lg:p-6">
       <span className="flex size-12 flex-none items-center justify-center rounded-2xl bg-raised">{p.icon}</span>
       <div className="min-w-0 flex-1">
         <p className="text-[17px] font-bold">{p.name}</p>
@@ -331,7 +345,7 @@ function MiniProfile({ s }: { s: Snapshot }) {
         padTop={40}
         padBottom={10}
         label={`Route elevation profile, highest point ${Math.round(top.ele)} m`}
-        className="h-[110px] overflow-hidden rounded-2xl bg-raised xl:h-[150px]"
+        className="h-[110px] overflow-hidden rounded-2xl bg-raised lg:h-[190px]"
       >
         {(geo) => (
           <>
@@ -458,8 +472,8 @@ const SOURCES: { value: SourceSetting; label: string }[] = [
 function InclineSettings({ s, onChange }: { s: Snapshot; onChange: (p: Partial<Settings>) => void }) {
   const st = s.settings;
   return (
-    <div className="flex min-w-0 flex-col gap-4 rounded-3xl bg-panel p-5.5 [grid-area:settings]">
-      <p className="text-[17px] font-bold">Incline settings</p>
+    <div className="flex min-w-0 flex-col gap-4 rounded-3xl bg-panel p-5.5 [grid-area:settings] lg:grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)] lg:items-start lg:gap-x-8 lg:gap-y-5 lg:p-7">
+      <p className="text-[17px] font-bold lg:col-span-full">Incline settings</p>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <span id="source-label" className="text-sm font-bold">
           Position from
@@ -490,7 +504,7 @@ function InclineSettings({ s, onChange }: { s: Snapshot; onChange: (p: Partial<S
           treadmill.
         </p>
       </div>
-      <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2 lg:contents">
         {INCLINE_FIELDS.map(({ key, label, unit, help, ...range }) => (
           <label key={key} className="flex flex-col gap-1.5 text-[13px] font-medium text-mist">
             {label}
@@ -509,10 +523,6 @@ function InclineSettings({ s, onChange }: { s: Snapshot; onChange: (p: Partial<S
             <Help id={`help-${key}`}>{help(s)}</Help>
           </label>
         ))}
-      </div>
-      <div className="flex flex-col gap-1.5 text-sm text-mist">
-        <ZonesSetting zones={st.hrZones} onChange={(z) => onChange({ hrZones: z })} />
-        <Help id="help-zones">With zones, the run screen shows which zone you're in.</Help>
       </div>
     </div>
   );
