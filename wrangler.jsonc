@@ -15,6 +15,15 @@
   "observability": {
     "enabled": true
   },
+  // Worker Previews: a pull request with the "preview PR" label gets its own
+  // copy of the app at https://pr-<number>-inclinist.<subdomain>.workers.dev,
+  // made by
+  // .github/workflows/preview.yml with `wrangler preview`. Previews don't get
+  // production's vars or secrets; anything they need goes here (vars) or in
+  // the Preview base config (secrets, `wrangler preview base-config secret
+  // put ORS_API_KEY`). Strava is left unset on previews on purpose: Strava
+  // only redirects back to inclinist.com.
+  "previews": {},
   "assets": {
     // The SPA build from `react-router build`.
     "directory": "./build/client",
