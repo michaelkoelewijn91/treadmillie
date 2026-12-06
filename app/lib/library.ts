@@ -4,7 +4,8 @@
 
 import type { GpxRoute } from "./gpx";
 
-export type RouteSource = "upload" | "builder";
+/** upload: a GPX file; builder: a loop from the map page; pack: a leg of a built-in route pack */
+export type RouteSource = "upload" | "builder" | "pack";
 
 /** One attempt at a route, finished or not. */
 export interface RunRecord {
@@ -289,7 +290,7 @@ export async function importLibrary(text: string): Promise<{ added: number; merg
           id,
           name: incoming.name,
           fileName: incoming.fileName ?? "route.gpx",
-          source: incoming.source === "builder" ? "builder" : "upload",
+          source: incoming.source === "builder" || incoming.source === "pack" ? incoming.source : "upload",
           addedAt: incoming.addedAt || Date.now(),
           lastUsedAt: incoming.lastUsedAt || Date.now(),
           starred: !!incoming.starred,

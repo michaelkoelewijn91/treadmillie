@@ -15,7 +15,7 @@ import { CloseIcon, DownloadIcon, LibraryIcon, PencilIcon, StarIcon, TrashIcon, 
 import { btn, FileButton } from "./ui";
 
 /** The library's routes, kept fresh as they're added, renamed or run. Null while loading. */
-function useLibrary() {
+export function useLibrary() {
   const [routes, setRoutes] = useState<LibraryRoute[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -259,6 +259,7 @@ function RouteRow(p: { r: LibraryRoute; loaded: boolean; runner: Inclinist; onLo
           </span>
           <span className="block text-[13px] text-haze">
             {km(r.distanceM, 1)} km · +{Math.round(r.ascentM)} m{r.source === "builder" && " · built loop"}
+            {r.source === "pack" && " · route pack"}
           </span>
           <span className="block text-[13px] text-mist">{statsLine(stats)}</span>
         </span>
@@ -342,7 +343,7 @@ function IconButton(p: {
 }
 
 /** A small filled elevation profile. */
-function Sparkline({ profile, className }: { profile: number[]; className: string }) {
+export function Sparkline({ profile, className }: { profile: number[]; className: string }) {
   if (profile.length < 2) return <span className={`rounded-lg bg-panel ${className}`} />;
   const lo = Math.min(...profile);
   const hi = Math.max(...profile);
@@ -372,7 +373,7 @@ function Sparkline({ profile, className }: { profile: number[]; className: strin
   );
 }
 
-function statsLine(s: ReturnType<typeof routeStats>): string {
+export function statsLine(s: ReturnType<typeof routeStats>): string {
   if (!s.runs || !s.last) return "Not run yet";
   const parts = [`${s.runs} run${s.runs === 1 ? "" : "s"}`];
   if (s.bestS !== null) parts.push(`best ${hms(s.bestS)}`);

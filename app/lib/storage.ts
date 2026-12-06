@@ -33,7 +33,7 @@ export interface StoredRoute {
   /** the name given in the route library, if it was renamed there */
   name?: string;
   /** where it came from, for the route library */
-  source?: "upload" | "builder";
+  source?: "upload" | "builder" | "pack";
   /** don't add it to the route library on reload: it's already there (or was deleted
    * there), or it's a built loop that wasn't saved */
   saved?: boolean;

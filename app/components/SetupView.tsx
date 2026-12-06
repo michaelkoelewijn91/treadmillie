@@ -28,6 +28,7 @@ import type { GpxRoute } from "~/lib/gpx";
 import { BossIntroCard, BossTowersButton, clock } from "./Boss";
 import { LogPanel } from "./LogPanel";
 import { RouteLibraryButton } from "./RouteLibrary";
+import { RoutePacksButton } from "./RoutePacks";
 import { KmAxis, ProfileChart } from "./ProfileChart";
 import { SetupScene } from "./scenes";
 import { btn, Chip, FileButton, Strong } from "./ui";
@@ -173,6 +174,7 @@ export function SetupView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
               </div>
               <div className="flex flex-wrap gap-2">
                 <BossTowersButton runner={runner} s={s} className={`${btn.outline} h-11 px-4.5 text-sm`} />
+                <RoutePacksButton runner={runner} s={s} className={`${btn.outline} h-11 px-4.5 text-sm`} />
                 <RouteLibraryButton
                   runner={runner}
                   loadedId={route ? s.libraryId : null}
@@ -198,6 +200,11 @@ export function SetupView({ s, runner }: { s: Snapshot; runner: Inclinist }) {
               </p>
             )}
             {s.bossError && <Warning>{s.bossError}</Warning>}
+            {s.packLoading && (
+              <p role="status" className="rounded-[14px] bg-raised px-3.5 py-3 text-sm text-haze">
+                Loading the route…
+              </p>
+            )}
             {route && routeOpen && (
               <div id="route-body" className="flex flex-col gap-3.5">
                 {!s.boss && <MiniProfile s={s} />}
