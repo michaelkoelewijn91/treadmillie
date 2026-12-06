@@ -13,4 +13,17 @@ and the named waypoints are set by the file's own distance in `COURSE` in `build
 python3 scripts/route-packs/build_utmb.py path/to/UTMB_2026.gpx
 ```
 
-The script prints each leg's length and warns when one falls outside 4–15 km. The source GPX isn't kept in the repo.
+The source GPX isn't kept in the repo.
+
+## Western States
+
+Made from the official Western States 100 2027 course GPX and nothing else. Its own waypoints (the aid stations)
+end the legs, except Green Gate and Robie Point, which would leave legs under 4 km and are shown on the way instead.
+The first aid station is 16 km in, so that leg is cut at the course's highest point (the top of the Escarpment),
+found from the file's elevations.
+
+```bash
+python3 scripts/route-packs/build_wser.py path/to/WSER2027.gpx
+```
+
+Both scripts share `pack_lib.py`, which writes the GPX files and the summary, and stops when a leg falls outside 4–15 km.

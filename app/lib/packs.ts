@@ -7,6 +7,7 @@
 // open terrain data; see the README there.
 
 import { UTMB } from "./packs/utmb";
+import { WSER } from "./packs/wser";
 
 export interface PackRoute {
   /** file name in the pack's folder */
@@ -43,7 +44,7 @@ export interface RoutePack {
   legs: PackLeg[];
 }
 
-export const PACKS: RoutePack[] = [UTMB];
+export const PACKS: RoutePack[] = [UTMB, WSER];
 
 export const legName = (pack: RoutePack, leg: PackLeg) => `${pack.name} ${leg.n}: ${leg.from} to ${leg.to}`;
 export const fullName = (pack: RoutePack) => `${pack.name}: the full course`;

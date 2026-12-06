@@ -43,6 +43,12 @@ function PacksPanel({ runner, s, onClose }: { runner: Inclinist; s: Snapshot; on
   const { routes } = useLibrary();
   const byId = new Map((routes ?? []).map((r) => [r.id, r]));
   const loadedId = s.route ? s.libraryId : null;
+  // open on the pack of the loaded route, if it's from one
+  const [packId, setPackId] = useState(
+    () =>
+      PACKS.find((p) => p.full.id === loadedId || p.legs.some((l) => l.id === loadedId))?.id ?? PACKS[0].id,
+  );
+  const pack = PACKS.find((p) => p.id === packId) ?? PACKS[0];
   const pick = (pack: RoutePack, r: Parameters<Inclinist["loadPackRoute"]>[1], name: string) => {
     void runner.loadPackRoute(pack, r, name);
     onClose();
@@ -69,16 +75,29 @@ function PacksPanel({ runner, s, onClose }: { runner: Inclinist; s: Snapshot; on
         </button>
       </div>
 
-      <div className="-mx-1 flex min-h-0 flex-col gap-6 overflow-y-auto px-1 py-1">
-        {PACKS.map((pack) => (
-          <PackSection
-            key={pack.id}
-            pack={pack}
-            byId={byId}
-            loadedId={loadedId}
-            onPick={(r, name) => pick(pack, r, name)}
-          />
+      <div role="tablist" aria-label="Packs" className="flex flex-wrap gap-2">
+        {PACKS.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            role="tab"
+            aria-selected={p.id === pack.id}
+            onClick={() => setPackId(p.id)}
+            className={`inline-flex h-10 cursor-pointer items-center rounded-full px-4 text-sm font-bold transition-colors ${p.id === pack.id ? "bg-lime text-night" : "bg-raised text-white hover:bg-raised-hi"}`}
+          >
+            {p.name}
+          </button>
         ))}
+      </div>
+
+      <div role="tabpanel" className="-mx-1 flex min-h-0 flex-col gap-6 overflow-y-auto px-1 py-1">
+        <PackSection
+          key={pack.id}
+          pack={pack}
+          byId={byId}
+          loadedId={loadedId}
+          onPick={(r, name) => pick(pack, r, name)}
+        />
       </div>
     </div>
   );
